@@ -1,0 +1,41 @@
+#!/bin/bash
+set -e
+
+# Defaults
+PORT=${API_PORT:-8000}
+APP_HOME=${APP_HOME:-/usr/src/app}
+
+echo ${PORT}
+
+if [ "$ENVIRONMENT" = "prod" ]; then
+  echo "Production environment detected"
+
+  # In production, use multiple workers (max 4)
+  WORKERS=$(( $(nproc) > 4 ? 4 : $(nproc) ))
+  echo "Using $WORKERS workers"
+
+  # Start with Gunicorn + Uvicorn workers
+  gunicorn app.main:app \
+    --workers "$WORKERS" \
+    --worker-class uvicorn.workers.UvicornWorker \
+    --bind 0.0.0.0:"$PORT" \
+    --timeout 60 \
+    --chdir="$APP_HOME"
+
+else
+  echo "Development/Test environment detected"
+
+  echo "Running database migrations..."
+  aerich upgrade
+
+  # Single worker in dev
+  WORKERS=1
+
+  if [ "$DEBUG" = "1" ] || [ "$DEBUG" = "true" ]; then
+    echo "Debug mode enabled - starting with hot reload"
+    uvicorn app.main:app --reload --host 0.0.0.0 --port "$PORT" --workers "$WORKERS"
+  else
+    echo "Debug mode disabled - starting without hot reload"
+    uvicorn app.main:app --host 0.0.0.0 --port "$PORT" --workers "$WORKERS"
+  fi
+fi

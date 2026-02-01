@@ -1,0 +1,53 @@
+#app/core/db.py
+"""
+Database configuration and initialization.
+"""
+
+from tortoise import Tortoise
+from app.core.settings_factory import get_settings
+from app.core.custom_logger import get_logger
+
+log = get_logger(__name__)
+settings = get_settings()
+
+
+def get_db_config():
+    """
+    Get the database configuration dictionary for Tortoise ORM.
+    """
+    return {
+        "connections": {"default": str(settings.database_url)},
+        "apps": {
+            "models": {
+                "models": [
+                    "app.features.users.model",  # Your models here
+                    "aerich.models",             # Migrations models
+                ],
+                "default_connection": "default",
+            },
+        },
+    }
+
+TORTOISE_ORM = get_db_config()
+
+async def init_db() -> None:
+    log.info("Initializing database connection...")
+    await Tortoise.init(config=get_db_config())
+    log.info("Database initialized successfully.")
+
+async def close_db() -> None:
+    log.info("Closing database connection...")
+    await Tortoise.close_connections()
+    log.info("Database closed successfully.")
+
+async def ping_db() -> None:
+    """
+    Ping the database to ensure the connection is alive.
+    """
+    try:
+        await Tortoise.get_connection("default").execute_query("SELECT 1")
+        log.info("Database ping successful.")
+    except Exception as e:
+        log.error(f"Database ping failed: {e}")
+        raise RuntimeError("Database is not reachable.")
+
