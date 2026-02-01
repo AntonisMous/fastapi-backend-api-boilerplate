@@ -1,14 +1,17 @@
 # FastAPI Backend Service Boilerplate
 
-A production-ready FastAPI backend service boilerplate with authentication, user management, and best practices for scalable API development.
+A production-ready FastAPI backend service boilerplate with authentication, user management, background task processing, and best practices for scalable API development.
 
 ## Features
 
 - **FastAPI Framework** - Modern, fast async Python web framework
 - **JWT Authentication** - Secure token-based auth with access & refresh tokens
 - **User Management** - Complete CRUD operations for users
+- **Multi-Tenancy** - Built-in tenant isolation for SaaS applications
 - **PostgreSQL + Tortoise ORM** - Async database with powerful ORM
 - **Database Migrations** - Aerich migration system
+- **Celery + Redis** - Background task processing with scheduling
+- **Message Brokers** - Optional RabbitMQ and Kafka integration
 - **Docker Ready** - Multi-stage builds with Docker Compose
 - **Environment Management** - Separate configs for dev/test/prod
 - **Rate Limiting** - Configurable request throttling
@@ -16,6 +19,10 @@ A production-ready FastAPI backend service boilerplate with authentication, user
 - **Structured Logging** - Production-ready logging with context
 - **API Versioning** - Built-in v1 prefix for future expansion
 - **OpenAPI Docs** - Auto-generated Swagger UI & ReDoc
+- **Comprehensive Health Checks** - Database, Redis, brokers, workers
+- **WebSocket Task Updates** - Real-time task progress via WebSocket
+- **Dead Letter Queue** - Failed task management and retry
+- **Prometheus Metrics** - Production-ready metrics for monitoring
 
 ## Tech Stack
 
@@ -25,9 +32,13 @@ A production-ready FastAPI backend service boilerplate with authentication, user
 | ORM | Tortoise ORM 0.19.3 |
 | Database | PostgreSQL + asyncpg |
 | Migrations | Aerich 0.7.2 |
+| Task Queue | Celery 5.3.4 + Redis |
+| Message Brokers | RabbitMQ (aio-pika) + Kafka (aiokafka) |
 | Auth | python-jose (JWT) + passlib + bcrypt |
 | Validation | Pydantic 2.4.2 |
 | Server | Uvicorn (dev) / Gunicorn (prod) |
+| Monitoring | Prometheus (prometheus-client 0.19.0) |
+| Real-time | WebSockets (websockets 12.0) |
 | Testing | pytest 7.4.3 + httpx |
 
 ## Project Structure
@@ -39,37 +50,46 @@ A production-ready FastAPI backend service boilerplate with authentication, user
 │   ├── core/
 │   │   ├── config.py           # Settings management
 │   │   ├── db.py               # Database configuration
+│   │   ├── celery_app.py       # Celery configuration
 │   │   ├── security.py         # JWT & password hashing
 │   │   ├── exceptions.py       # Custom exceptions
-│   │   └── custom_logger.py    # Logging configuration
+│   │   ├── custom_logger.py    # Logging configuration
+│   │   ├── metrics.py          # Prometheus metrics
+│   │   ├── websocket_manager.py # WebSocket connection manager
+│   │   └── task_broadcaster.py # Redis pub/sub for task updates
 │   ├── features/
 │   │   ├── auth/               # Authentication module
-│   │   │   ├── schemas.py      # Request/response models
-│   │   │   ├── service.py      # Business logic
-│   │   │   └── v1/routes.py    # Auth endpoints
 │   │   ├── users/              # User management module
-│   │   │   ├── model.py        # User ORM model
-│   │   │   ├── schemas.py      # Request/response models
-│   │   │   ├── service.py      # Business logic
-│   │   │   ├── repository.py   # Data access layer
-│   │   │   └── v1/routes.py    # User endpoints
-│   │   └── health/             # Health check module
-│   ├── middleware/
-│   │   ├── correlation.py      # Correlation ID middleware
-│   │   ├── error_handlers.py   # Global exception handlers
-│   │   └── rate_limiting.py    # Rate limiting middleware
+│   │   ├── tenants/            # Multi-tenancy module
+│   │   ├── items/              # Example CRUD module
+│   │   ├── task_logs/          # Task logging & management
+│   │   ├── health/             # Health check module
+│   │   └── metrics/            # Prometheus metrics module
+│   ├── messaging/              # Message broker abstraction
+│   │   ├── base.py             # Publisher interface
+│   │   ├── rabbitmq.py         # RabbitMQ implementation
+│   │   ├── kafka.py            # Kafka implementation
+│   │   ├── factory.py          # Publisher factory
+│   │   └── manager.py          # Connection manager
+│   ├── tasks/                  # Celery tasks
+│   │   ├── base.py             # Base task with logging
+│   │   ├── periodic.py         # Scheduled tasks
+│   │   └── data_sync.py        # Data sync tasks
+│   ├── middleware/             # Custom middleware
 │   ├── dependencies/           # FastAPI dependencies
 │   ├── utils/                  # Utility functions
 │   └── main.py                 # Application entry point
 ├── compose/
 │   ├── fastapi/                # FastAPI Docker config
+│   ├── celery/                 # Celery Docker config
 │   └── db/                     # PostgreSQL Docker config
 ├── migrations/                 # Database migrations
-├── tests/                      # Test suite
+├── tests/                      # Test suite (143 tests)
 ├── .env.dev                    # Development environment
 ├── .env.test                   # Test environment
 ├── .env.prod                   # Production environment
-├── docker-compose.yml          # Docker orchestration
+├── docker-compose.yml          # Core services
+├── docker-compose.brokers.yml  # Optional RabbitMQ + Kafka
 ├── Makefile                    # Development commands
 └── requirements.txt            # Python dependencies
 ```
@@ -95,10 +115,7 @@ A production-ready FastAPI backend service boilerplate with authentication, user
    make docker-up
    ```
 
-   > **Note:** The project uses `docker-compose.override.yml` for development, which:
-   > - Runs the container as your host user (avoiding permission issues)
-   > - Uses `.env.dev` for configuration
-   > - Enables hot reload for code changes
+   This starts: API, PostgreSQL, Redis, Celery Worker, Celery Beat
 
 3. **Initialize the database (first time only):**
    ```bash
@@ -110,57 +127,24 @@ A production-ready FastAPI backend service boilerplate with authentication, user
    - Swagger UI: http://localhost:8000/docs
    - ReDoc: http://localhost:8000/redoc
 
-### Production Deployment
+### With Message Brokers (Optional)
 
-For production, use `docker-compose` without the override file:
+To enable RabbitMQ and/or Kafka:
 
-```bash
-# Build and run with production settings
-docker-compose -f docker-compose.yml up -d --build
-```
-
-This uses `.env.prod` and runs with Gunicorn workers.
-
-### Local Development
-
-1. **Create virtual environment:**
+1. **Start with brokers:**
    ```bash
-   python -m venv .venv
-   source .venv/bin/activate  # Linux/Mac
-   # or
-   .venv\Scripts\activate     # Windows
+   make docker-up-brokers
    ```
 
-2. **Install dependencies:**
+2. **Enable in `.env.dev`:**
    ```bash
-   make install
-   # or
-   pip install -r requirements.txt
+   RABBITMQ_ENABLED=True
+   KAFKA_ENABLED=True
    ```
 
-3. **Set up environment:**
-   ```bash
-   cp .env.example .env.dev
-   # Edit .env.dev - update DATABASE_URL to point to your PostgreSQL instance
-   ```
-
-4. **Start PostgreSQL** (if not using Docker):
-   ```bash
-   # Using Docker for just the database
-   docker-compose up -d db
-   ```
-
-5. **Initialize database:**
-   ```bash
-   make init-db
-   ```
-
-6. **Run the development server:**
-   ```bash
-   make run-dev
-   # or
-   uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-   ```
+3. **Access broker UIs:**
+   - RabbitMQ Management: http://localhost:15672 (guest/guest)
+   - Kafka UI: http://localhost:8080
 
 ## API Endpoints
 
@@ -181,101 +165,257 @@ This uses `.env.prod` and runs with Gunicorn workers.
 | PUT | `/{user_id}` | Update user |
 | DELETE | `/{user_id}` | Deactivate user |
 
+### Items (`/api/v1/items`)
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/` | Create a new item |
+| GET | `/` | List items (paginated) |
+| GET | `/{item_id}` | Get item by ID |
+| PUT | `/{item_id}` | Update item |
+| DELETE | `/{item_id}` | Delete item |
+
+### Tasks (`/api/v1/tasks`)
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/` | List task logs (paginated, filterable) |
+| GET | `/stats` | Get task execution statistics |
+| GET | `/available` | List tasks available for triggering |
+| GET | `/{task_id}` | Get task log details |
+| GET | `/{task_id}/progress` | Get task progress |
+| POST | `/trigger/{task_name}` | Trigger a task manually |
+| POST | `/{task_id}/revoke` | Cancel a task |
+| POST | `/revoke-all` | Bulk cancel pending tasks |
+
 ### Health (`/api/v1/health`)
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/` | Health check |
+| GET | `/` | Basic health check |
+| GET | `/detailed` | Full service health (DB, Redis, brokers, workers) |
+| GET | `/ready` | Kubernetes readiness probe |
+| GET | `/live` | Kubernetes liveness probe |
 
-## API Usage Examples
+### Dead Letter Queue (`/api/v1/dlq`)
 
-> **Password Requirements:** Passwords must be at least 8 characters and contain: uppercase letter, lowercase letter, digit, and special character (!@#$%^&*(),.?":{}|<>)
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/` | List DLQ entries (paginated) |
+| GET | `/stats` | Get DLQ statistics |
+| GET | `/{entry_id}` | Get DLQ entry details |
+| POST | `/{entry_id}/retry` | Retry a failed task |
+| POST | `/{entry_id}/discard` | Discard a failed task |
+| DELETE | `/{entry_id}` | Permanently delete entry |
+| POST | `/bulk/retry` | Bulk retry failed tasks |
+| POST | `/bulk/discard` | Bulk discard failed tasks |
 
-### 1. Register a new user
+### Metrics (`/api/v1/metrics`)
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/` | Prometheus metrics endpoint |
+
+### WebSocket (`/api/v1/tasks`)
+
+| Protocol | Endpoint | Description |
+|----------|----------|-------------|
+| WS | `/ws/tasks` | Real-time task updates |
+| GET | `/ws/stats` | WebSocket connection stats |
+
+## Background Tasks
+
+### Celery Architecture
+
+```
+┌─────────────┐     ┌─────────────┐     ┌─────────────┐
+│   FastAPI   │────▶│    Redis    │◀────│   Celery    │
+│     API     │     │   (Broker)  │     │   Worker    │
+└─────────────┘     └─────────────┘     └─────────────┘
+                           │
+                    ┌──────┴──────┐
+                    │             │
+              ┌─────▼─────┐ ┌─────▼─────┐
+              │  Celery   │ │  Message  │
+              │   Beat    │ │  Brokers  │
+              │(Scheduler)│ │(RMQ/Kafka)│
+              └───────────┘ └───────────┘
+```
+
+### Task Queues
+
+| Queue | Priority | Use Case |
+|-------|----------|----------|
+| `high_priority` | Highest | Critical tasks, payments |
+| `celery` | Normal | Default queue |
+| `periodic` | Normal | Scheduled tasks |
+| `bulk` | Low | Large batch operations |
+| `dlq` | - | Dead letter queue for failed tasks |
+
+### Built-in Tasks
+
+| Task | Schedule | Description |
+|------|----------|-------------|
+| `cleanup_old_task_logs` | Hourly | Delete logs older than 30 days |
+| `generate_task_report` | Daily | Generate task execution report |
+| `sync_items_to_broker` | Manual | Sync items to message brokers |
+| `process_and_stream` | Manual | Process data and stream events |
+
+### Triggering Tasks
 
 ```bash
-curl -X POST http://localhost:8000/api/v1/auth/register \
+# Trigger immediately
+curl -X POST http://localhost:8000/api/v1/tasks/trigger/sync_items_to_broker \
+  -H "Authorization: Bearer <token>" \
   -H "Content-Type: application/json" \
-  -d '{
-    "email": "user@example.com",
-    "password": "StrongP@ss123"
-  }'
-```
+  -d '{"priority": "high"}'
 
-Response:
-```json
-{
-  "id": 1,
-  "email": "user@example.com",
-  "is_active": true,
-  "is_superuser": false,
-  "created_at": "2024-01-01T00:00:00",
-  "updated_at": "2024-01-01T00:00:00"
-}
-```
-
-### 2. Login and get tokens
-
-```bash
-curl -X POST http://localhost:8000/api/v1/auth/login \
+# Schedule for later (eta)
+curl -X POST http://localhost:8000/api/v1/tasks/trigger/cleanup_old_task_logs \
+  -H "Authorization: Bearer <token>" \
   -H "Content-Type: application/json" \
-  -d '{
-    "email": "user@example.com",
-    "password": "StrongP@ss123"
-  }'
-```
+  -d '{"eta": "2024-12-01T00:00:00Z"}'
 
-Response:
-```json
-{
-  "access_token": "eyJhbGciOiJIUzI1NiIs...",
-  "refresh_token": "eyJhbGciOiJIUzI1NiIs...",
-  "token_type": "bearer"
-}
-```
-
-### 3. Get current user profile (authenticated)
-
-```bash
-curl -X GET http://localhost:8000/api/v1/users/me \
-  -H "Authorization: Bearer <access_token>"
-```
-
-### 4. List all users (authenticated)
-
-```bash
-curl -X GET "http://localhost:8000/api/v1/users/?skip=0&limit=10" \
-  -H "Authorization: Bearer <access_token>"
-```
-
-### 5. Update a user (authenticated)
-
-```bash
-curl -X PUT http://localhost:8000/api/v1/users/1 \
+# Delay execution (countdown)
+curl -X POST http://localhost:8000/api/v1/tasks/trigger/generate_task_report \
+  -H "Authorization: Bearer <token>" \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer <access_token>" \
-  -d '{
-    "email": "newemail@example.com"
-  }'
+  -d '{"countdown": 3600}'
 ```
 
-### 6. Refresh access token
+### Task Features
+
+- **Automatic Logging** - All tasks logged to database with status tracking
+- **Retry with Backoff** - Exponential backoff with jitter for transient failures
+- **Progress Tracking** - Report progress for long-running tasks
+- **Cancellation** - Revoke pending or running tasks
+- **Priority Queues** - Route tasks by priority
+- **Dead Letter Queue** - Failed tasks preserved for debugging
+
+## Message Brokers
+
+The application supports publishing events to RabbitMQ and/or Kafka simultaneously.
+
+### Publishing Events
+
+```python
+from app.messaging import message_broker, Message
+
+# Create a message
+message = Message(
+    topic="app.events.item.created",
+    payload={"item_id": 1, "name": "New Item"},
+    tenant_id=tenant.id,
+)
+
+# Publish to all enabled brokers
+await message_broker.publish(message)
+```
+
+### Event Topics
+
+| Topic | Description |
+|-------|-------------|
+| `app.events.item.created` | Item created |
+| `app.events.item.synced` | Item synced to broker |
+| `app.events.data.processed` | Data processing complete |
+| `app.events.task.report` | Daily task report |
+
+## WebSocket Task Updates
+
+Real-time task progress updates via WebSocket connection.
+
+### Connecting
+
+```javascript
+const ws = new WebSocket('ws://localhost:8000/api/v1/tasks/ws/tasks');
+
+ws.onopen = () => {
+  // Subscribe to a specific task
+  ws.send(JSON.stringify({
+    action: 'subscribe',
+    task_id: 'abc-123-def'
+  }));
+};
+
+ws.onmessage = (event) => {
+  const data = JSON.parse(event.data);
+  if (data.type === 'task_update') {
+    console.log('Progress:', data.data.progress.percent + '%');
+    console.log('Status:', data.data.status);
+  }
+};
+```
+
+### Message Types
+
+| Type | Description |
+|------|-------------|
+| `connected` | Connection established |
+| `subscribed` | Subscribed to task updates |
+| `unsubscribed` | Unsubscribed from task |
+| `task_update` | Task status/progress update |
+| `error` | Error message |
+
+## Dead Letter Queue
+
+Failed tasks are automatically added to the DLQ for inspection and retry.
+
+### Retrying a Failed Task
 
 ```bash
-curl -X POST http://localhost:8000/api/v1/auth/refresh \
+# View DLQ entries
+curl http://localhost:8000/api/v1/dlq/ \
+  -H "Authorization: Bearer <token>"
+
+# Retry a specific entry
+curl -X POST http://localhost:8000/api/v1/dlq/1/retry \
+  -H "Authorization: Bearer <token>" \
   -H "Content-Type: application/json" \
-  -d '{
-    "refresh_token": "<refresh_token>"
-  }'
+  -d '{"priority": "high"}'
+
+# Bulk retry
+curl -X POST http://localhost:8000/api/v1/dlq/bulk/retry \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{"entry_ids": [1, 2, 3]}'
 ```
 
-### 7. Health check
+## Prometheus Metrics
+
+Production-ready metrics for monitoring with Prometheus.
+
+### Accessing Metrics
 
 ```bash
-curl -X GET http://localhost:8000/api/v1/health/
+curl http://localhost:8000/api/v1/metrics/
 ```
 
-> **Tip:** You can also explore the API interactively at http://localhost:8000/docs (Swagger UI)
+### Available Metrics
+
+| Metric | Type | Description |
+|--------|------|-------------|
+| `http_requests_total` | Counter | Total HTTP requests |
+| `http_request_duration_seconds` | Histogram | Request latency |
+| `celery_task_executions_total` | Counter | Task executions by status |
+| `celery_task_duration_seconds` | Histogram | Task duration |
+| `celery_task_retries_total` | Counter | Task retry count |
+| `celery_queue_depth` | Gauge | Tasks in each queue |
+| `celery_active_workers` | Gauge | Active worker count |
+| `dlq_entries_total` | Gauge | DLQ entries by status |
+| `messages_published_total` | Counter | Messages published |
+| `websocket_connections_active` | Gauge | Active WebSocket connections |
+
+### Prometheus Configuration
+
+```yaml
+# prometheus.yml
+scrape_configs:
+  - job_name: 'fastapi'
+    static_configs:
+      - targets: ['localhost:8000']
+    metrics_path: '/api/v1/metrics/'
+```
 
 ## Configuration
 
@@ -288,27 +428,12 @@ curl -X GET http://localhost:8000/api/v1/health/
 | `DEBUG` | Enable debug mode | True |
 | `DATABASE_URL` | PostgreSQL connection URL | - |
 | `SECRET_KEY` | JWT signing key | **Change this!** |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | Access token TTL | 30 |
-| `REFRESH_TOKEN_EXPIRE_MINUTES` | Refresh token TTL | 10080 (7 days) |
-| `ALLOWED_HOSTS` | CORS allowed origins | ["*"] |
-| `RATE_LIMIT_REQUESTS` | Requests per window | 100 |
-| `RATE_LIMIT_WINDOW_SECONDS` | Rate limit window | 60 |
-| `LOG_LEVEL` | Logging level | INFO |
-
-### Security Notes
-
-Before deploying to production:
-
-1. **Generate a secure SECRET_KEY:**
-   ```bash
-   openssl rand -hex 32
-   ```
-
-2. **Update ALLOWED_HOSTS** with your domain(s)
-
-3. **Use strong database credentials**
-
-4. **Enable HTTPS** in your reverse proxy
+| `CELERY_BROKER_URL` | Redis URL for Celery | redis://redis:6379/0 |
+| `CELERY_TASK_ALWAYS_EAGER` | Run tasks synchronously | False |
+| `RABBITMQ_ENABLED` | Enable RabbitMQ publishing | False |
+| `KAFKA_ENABLED` | Enable Kafka publishing | False |
+| `RABBITMQ_URL` | RabbitMQ connection URL | amqp://guest:guest@rabbitmq:5672/ |
+| `KAFKA_BOOTSTRAP_SERVERS` | Kafka bootstrap servers | kafka:9092 |
 
 ## Development
 
@@ -321,138 +446,92 @@ make dev-install      # Install with dev dependencies
 
 # Development
 make run-dev          # Run development server
-make run-test         # Run with test config
-make run-prod         # Run with prod config
-make test             # Run tests
+make test             # Run tests (100 tests)
 make format           # Format code (black + isort)
 make lint             # Lint code (flake8)
 
+# Celery
+make celery-worker    # Start Celery worker locally
+make celery-beat      # Start Celery Beat locally
+make celery-flower    # Start Flower monitoring
+
 # Database
-make init-db          # Initialize database (local)
+make init-db          # Initialize database
 make migrate          # Create migration
 make upgrade-db       # Apply migrations
-make downgrade-db     # Rollback migration
 
 # Docker
 make docker-up        # Start all services
 make docker-down      # Stop all services
-make docker-clean     # Stop and remove everything (volumes, images)
-make docker-build     # Build Docker images
-make docker-logs      # View container logs
-make docker-init-db   # Initialize database (first time setup in Docker)
-
-# Cleanup
-make clean            # Remove Python cache files
-```
-
-### Database Migrations
-
-```bash
-# Initialize Aerich (first time only)
-aerich init -t app.core.db.TORTOISE_ORM
-
-# Initialize database tables
-aerich init-db
-
-# Create a new migration after model changes
-aerich migrate --name "description_of_changes"
-
-# Apply pending migrations
-aerich upgrade
-
-# Rollback last migration
-aerich downgrade
+make docker-up-brokers   # Start with RabbitMQ + Kafka
+make docker-down-brokers # Stop all including brokers
+make docker-celery-logs  # View Celery logs
+make docker-clean     # Remove everything
 ```
 
 ### Running Tests
 
 ```bash
-# Run all tests
+# Run all tests (143 tests)
 make test
 
-# Run with coverage
-pytest --cov=app tests/
-
 # Run specific test file
-pytest tests/test_auth.py -v
+docker-compose exec api python -m pytest tests/test_tasks.py -v
+
+# Run with coverage
+docker-compose exec api python -m pytest --cov=app tests/
 ```
 
-### Code Formatting
+### Adding a New Task
 
-```bash
-# Format code
-make format
+1. **Create the task in `app/tasks/`:**
 
-# Check linting
-make lint
-```
-
-## Adding New Features
-
-### 1. Create a new feature module
-
-```
-app/features/your_feature/
-├── __init__.py
-├── model.py          # ORM model
-├── schemas.py        # Pydantic schemas
-├── service.py        # Business logic
-├── repository.py     # Data access (optional)
-└── v1/
-    ├── __init__.py
-    └── routes.py     # API endpoints
-```
-
-### 2. Register routes
-
-In `app/api/v1/__init__.py`:
 ```python
-from app.features.your_feature.v1.routes import router as your_feature_router
+from app.core.celery_app import celery_app
+from app.tasks.base import logged_task, update_task_progress
 
-api_v1_router.include_router(
-    your_feature_router,
-    prefix="/your-feature",
-    tags=["Your Feature"]
+@logged_task(
+    celery_app,
+    name="app.tasks.my_module.my_task",
+    max_retries=5,
+    autoretry_for=(ConnectionError, TimeoutError),
 )
+async def my_task(self, tenant_id: int, items: list, **kwargs):
+    total = len(items)
+    for i, item in enumerate(items):
+        # Process item
+        process(item)
+
+        # Report progress
+        await update_task_progress(
+            self.request.id,
+            current=i + 1,
+            total=total,
+            message=f"Processing {item}"
+        )
+
+    return {"processed": total}
 ```
 
-### 3. Register model for migrations
+2. **Add to triggerable tasks in `app/features/task_logs/v1/routes.py`:**
 
-In `app/core/db.py`, add your model to `TORTOISE_ORM["apps"]["models"]["models"]`.
-
-## Docker
-
-### Build and run
-
-```bash
-# Build images
-make docker-build
-
-# Start services
-make docker-up
-
-# Initialize database (first time only)
-make docker-init-db
-
-# View logs
-make docker-logs
-
-# Stop services
-make docker-down
-
-# Stop and remove everything (volumes, images, orphans)
-make docker-clean
+```python
+TRIGGERABLE_TASKS = {
+    # ... existing tasks
+    "my_task": "app.tasks.my_module.my_task",
+}
 ```
-
-### Production deployment
-
-The Dockerfile uses multi-stage builds for optimized images:
-- Stage 1: Build dependencies
-- Stage 2: Production runtime with non-root user
-
-In production, the container runs with Gunicorn + Uvicorn workers for better performance.
 
 ## Architecture
+
+### Design Patterns
+
+- **Strategy Pattern** - Message broker implementations
+- **Factory Pattern** - Publisher creation, settings factory
+- **Composite Pattern** - Multi-broker publishing
+- **Repository Pattern** - Data access abstraction
+- **Decorator Pattern** - Task logging wrapper
+- **Singleton Pattern** - Message broker manager
 
 ### Layered Architecture
 
@@ -466,32 +545,53 @@ In production, the container runs with Gunicorn + Uvicorn workers for better per
 ├─────────────────────────────────────┤
 │           Model Layer               │  ← ORM models
 └─────────────────────────────────────┘
+         │
+         ▼
+┌─────────────────────────────────────┐
+│         Background Tasks            │  ← Celery workers
+├─────────────────────────────────────┤
+│        Message Brokers              │  ← RabbitMQ / Kafka
+└─────────────────────────────────────┘
 ```
 
-### Design Patterns
+## Docker Services
 
-- **Factory Pattern** - Settings factory for environment configs
-- **Repository Pattern** - Data access abstraction
-- **Dependency Injection** - FastAPI's DI system for auth
-- **Service Layer** - Business logic encapsulation
+### Core Services (`docker-compose.yml`)
+
+| Service | Port | Description |
+|---------|------|-------------|
+| api | 8000 | FastAPI application |
+| db | 5432 | PostgreSQL database |
+| redis | 6379 | Celery broker & cache |
+| celery-worker | - | Task processor |
+| celery-beat | - | Task scheduler |
+
+### Optional Brokers (`docker-compose.brokers.yml`)
+
+| Service | Port | Description |
+|---------|------|-------------|
+| rabbitmq | 5672, 15672 | AMQP broker + Management UI |
+| zookeeper | 2181 | Kafka coordination |
+| kafka | 9092 | Streaming platform |
+| kafka-ui | 8080 | Kafka web interface |
 
 ## Troubleshooting
 
 ### Common Issues
 
-**Database connection failed:**
-- Check if PostgreSQL is running
-- Verify `DATABASE_URL` in your `.env` file
-- Ensure the database exists
+**Celery worker not processing tasks:**
+- Check Redis connection: `docker-compose logs redis`
+- Check worker logs: `make docker-celery-logs`
+- Verify queues: `docker-compose exec celery-worker celery -A app.core.celery_app inspect active_queues`
 
-**Permission denied on Docker files:**
-```bash
-sudo chown -R $USER:$USER .
-```
+**Message broker connection failed:**
+- Ensure broker is enabled in `.env`
+- Check broker is running: `docker-compose ps`
+- Verify connection URL in settings
 
-**Migration errors:**
+**Database migration errors:**
 - Ensure database is accessible
-- Check if Aerich is initialized: `aerich init-db`
+- Run: `docker-compose exec api aerich upgrade`
 
 ## Contributing
 

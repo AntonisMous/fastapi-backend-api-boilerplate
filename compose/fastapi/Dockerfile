@@ -1,6 +1,6 @@
 #compose/fastapi/Dockerfile
 # ───── Stage 1: Build stage ─────
-FROM python:3.10.4-slim-buster AS builder
+FROM python:3.10-slim-bookworm AS builder
 
 # Set environment variables
 ENV PYTHONDONTWRITEBYTECODE=1
@@ -22,7 +22,7 @@ RUN pip install --upgrade pip && pip install --prefix=/install -r requirements.t
 
 
 # ───── Stage 2: Production stage ─────
-FROM python:3.10.4-slim-buster
+FROM python:3.10-slim-bookworm
 
 # Set environment variables
 ENV PYTHONDONTWRITEBYTECODE=1
@@ -36,7 +36,7 @@ RUN addgroup --system fastapi \
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
        libpq-dev \
-       telnet netcat \
+       netcat-openbsd \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 

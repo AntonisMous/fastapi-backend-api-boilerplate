@@ -12,9 +12,13 @@ from app.api.v1.version import API_DESCRIPTION, API_VERSION_INFO
 from app.core.settings_factory import get_settings
 from app.core.custom_logger import get_logger
 from app.core.db import init_db, close_db, ping_db
+from app.messaging import message_broker
+from app.core.task_broadcaster import task_broadcaster
+from app.core.websocket_manager import ws_manager, TaskUpdate
 from app.middleware.correlation import add_correlation_id_middleware
 from app.middleware.error_handlers import register_exception_handlers
 from app.middleware.rate_limiting import add_rate_limit_middleware
+from app.middleware.metrics import add_metrics_middleware
 from app.utils.response import create_success_response
 
 # Load settings
@@ -28,6 +32,21 @@ logger.info(f"Debug mode: {settings.debug}")
 logger.info(f"Testing mode: {settings.testing}")
 
 
+async def handle_task_update(data: dict):
+    """Handle task update from Redis pub/sub and broadcast to WebSocket clients."""
+    update = TaskUpdate(
+        task_id=data["task_id"],
+        status=data["status"],
+        progress_current=data.get("progress_current", 0),
+        progress_total=data.get("progress_total", 0),
+        progress_percent=data.get("progress_percent"),
+        progress_message=data.get("progress_message"),
+        error_message=data.get("error_message"),
+        result=data.get("result"),
+    )
+    await ws_manager.broadcast_task_update(update)
+
+
 async def startup_services():
     """
     Perform all startup service initializations.
@@ -35,6 +54,12 @@ async def startup_services():
     logger.info("Initializing services...")
     await init_db()
     await ping_db()
+    await message_broker.connect()
+
+    # Start task update broadcaster listener for WebSocket
+    await task_broadcaster.connect()
+    await task_broadcaster.start_listener(handle_task_update)
+
     logger.info("All services initialized successfully.")
 
 async def shutdown_services():
@@ -42,6 +67,8 @@ async def shutdown_services():
     Perform shut down to all services
     """
     logger.info("Shutting down services...")
+    await task_broadcaster.disconnect()
+    await message_broker.disconnect()
     await close_db()
     logger.info("All services are shut down successfully.")
 
@@ -98,6 +125,7 @@ def create_application() -> FastAPI:
     )
     add_rate_limit_middleware(application)
     add_correlation_id_middleware(application)
+    add_metrics_middleware(application)
     register_exception_handlers(application)
 
     # Routers

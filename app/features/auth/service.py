@@ -1,13 +1,14 @@
 # app/features/auth/service.py
 
-from typing import Optional
+from datetime import datetime, timedelta, timezone
+from typing import Optional, Union
 
 from jose import JWTError
 
 from app.features.users.model import User
 from app.features.tenants.service import TenantService
 from app.core.security import hash_password, verify_password, create_access_token, create_refresh_token
-from app.features.auth.schemas import TokenPair
+from app.features.auth.schemas import LoginResponse, TokenPair
 from tortoise.exceptions import IntegrityError
 from fastapi import HTTPException, status
 from tortoise.transactions import in_transaction
@@ -15,6 +16,9 @@ from tortoise.transactions import in_transaction
 # Dummy hash for timing attack prevention - generated once at startup
 # This ensures consistent response time whether user exists or not
 _DUMMY_HASH = hash_password("dummy-password-for-timing-attack-prevention")
+
+# MFA token validity (short-lived)
+MFA_TOKEN_EXPIRE_MINUTES = 5
 
 
 class AuthService:
@@ -46,7 +50,7 @@ class AuthService:
             )
 
     @staticmethod
-    async def login_user(email: str, password: str) -> TokenPair:
+    async def login_user(email: str, password: str) -> Union[TokenPair, LoginResponse]:
         user = await User.get_or_none(email=email.lower())
 
         # Always verify password to prevent timing attacks
@@ -64,6 +68,79 @@ class AuthService:
                 detail="Invalid email or password",
             )
 
+        # Check if MFA is required
+        from app.features.mfa.service import MFAService
+        if await MFAService.is_mfa_required(user.id):
+            # Create temporary MFA token instead of full tokens
+            mfa_token = AuthService._create_mfa_token(user.id)
+            return LoginResponse(
+                mfa_required=True,
+                mfa_token=mfa_token,
+            )
+
+        access_token = create_access_token({"sub": str(user.id)})
+        refresh_token = create_refresh_token({"sub": str(user.id)})
+        return TokenPair(access_token=access_token, refresh_token=refresh_token)
+
+    @staticmethod
+    def _create_mfa_token(user_id: int) -> str:
+        """Create a temporary token for MFA verification."""
+        from app.core.config import get_settings
+        from jose import jwt
+
+        settings = get_settings()
+        expire = datetime.now(timezone.utc) + timedelta(minutes=MFA_TOKEN_EXPIRE_MINUTES)
+
+        payload = {
+            "sub": str(user_id),
+            "exp": expire,
+            "type": "mfa_pending",
+        }
+
+        return jwt.encode(payload, settings.secret_key, algorithm=settings.algorithm)
+
+    @staticmethod
+    async def verify_mfa_and_login(mfa_token: str, code: str) -> TokenPair:
+        """Verify MFA code and complete login."""
+        from app.core.config import get_settings
+        from app.features.mfa.service import MFAService
+        from jose import jwt, JWTError
+
+        settings = get_settings()
+
+        try:
+            payload = jwt.decode(mfa_token, settings.secret_key, algorithms=[settings.algorithm])
+
+            if payload.get("type") != "mfa_pending":
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Invalid MFA token type",
+                )
+
+            user_id = int(payload.get("sub"))
+
+        except JWTError:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or expired MFA token",
+            )
+
+        # Verify the MFA code
+        if not await MFAService.verify_code(user_id, code):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid MFA code",
+            )
+
+        # Check user still exists and is active
+        user = await User.get_or_none(id=user_id)
+        if not user or not user.is_active:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="User not found or inactive",
+            )
+
+        # MFA verified, issue full tokens
         access_token = create_access_token({"sub": str(user.id)})
         refresh_token = create_refresh_token({"sub": str(user.id)})
         return TokenPair(access_token=access_token, refresh_token=refresh_token)

@@ -34,6 +34,7 @@ async def init_db():
             "app.features.users.model",
             "app.features.tenants.model",
             "app.features.items.model",
+            "app.features.task_logs.model",
         ]},
     )
     await Tortoise.generate_schemas()

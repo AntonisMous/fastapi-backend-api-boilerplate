@@ -58,6 +58,98 @@ class BaseAppSettings(BaseSettings):
         alias="LOG_FORMAT",
     )
 
+    # Celery
+    celery_broker_url: str = Field(default="redis://redis:6379/0", alias="CELERY_BROKER_URL")
+    celery_result_backend: str = Field(default="redis://redis:6379/0", alias="CELERY_RESULT_BACKEND")
+    celery_task_always_eager: bool = Field(default=False, alias="CELERY_TASK_ALWAYS_EAGER")
+    celery_task_time_limit: int = Field(default=300, alias="CELERY_TASK_TIME_LIMIT")
+    celery_worker_concurrency: int = Field(default=4, alias="CELERY_WORKER_CONCURRENCY")
+
+    # Message Brokers (both can be enabled simultaneously)
+    rabbitmq_enabled: bool = Field(default=False, alias="RABBITMQ_ENABLED")
+    kafka_enabled: bool = Field(default=False, alias="KAFKA_ENABLED")
+
+    # RabbitMQ
+    rabbitmq_url: str = Field(default="amqp://guest:guest@rabbitmq:5672/", alias="RABBITMQ_URL")
+    rabbitmq_exchange: str = Field(default="app_events", alias="RABBITMQ_EXCHANGE")
+
+    # Kafka
+    kafka_bootstrap_servers: str = Field(default="kafka:9092", alias="KAFKA_BOOTSTRAP_SERVERS")
+    kafka_client_id: str = Field(default="fastapi-backend", alias="KAFKA_CLIENT_ID")
+
+    # Default message topic
+    default_message_topic: str = Field(default="app.events", alias="DEFAULT_MESSAGE_TOPIC")
+
+    # Search
+    search_engine: str = Field(default="meilisearch", alias="SEARCH_ENGINE")  # meilisearch, elasticsearch
+    meilisearch_host: str = Field(default="http://localhost:7700", alias="MEILISEARCH_HOST")
+    meilisearch_api_key: str = Field(default="", alias="MEILISEARCH_API_KEY")
+    elasticsearch_hosts: str = Field(default="http://localhost:9200", alias="ELASTICSEARCH_HOSTS")
+    elasticsearch_username: str = Field(default="", alias="ELASTICSEARCH_USERNAME")
+    elasticsearch_password: str = Field(default="", alias="ELASTICSEARCH_PASSWORD")
+
+    # Email
+    email_provider: str = Field(default="console", alias="EMAIL_PROVIDER")  # console, smtp, sendgrid, ses
+    email_from: str = Field(default="noreply@example.com", alias="EMAIL_FROM")
+    smtp_host: str = Field(default="localhost", alias="SMTP_HOST")
+    smtp_port: int = Field(default=587, alias="SMTP_PORT")
+    smtp_username: str = Field(default="", alias="SMTP_USERNAME")
+    smtp_password: str = Field(default="", alias="SMTP_PASSWORD")
+    smtp_use_tls: bool = Field(default=True, alias="SMTP_USE_TLS")
+    sendgrid_api_key: str = Field(default="", alias="SENDGRID_API_KEY")
+
+    # File Storage
+    storage_backend: str = Field(default="local", alias="STORAGE_BACKEND")  # local, s3, gcs
+    storage_local_path: str = Field(default="./uploads", alias="STORAGE_LOCAL_PATH")
+    s3_bucket: str = Field(default="", alias="S3_BUCKET")
+    s3_region: str = Field(default="us-east-1", alias="S3_REGION")
+    s3_endpoint_url: str = Field(default="", alias="S3_ENDPOINT_URL")  # For MinIO/localstack
+    aws_access_key_id: str = Field(default="", alias="AWS_ACCESS_KEY_ID")
+    aws_secret_access_key: str = Field(default="", alias="AWS_SECRET_ACCESS_KEY")
+    gcs_bucket: str = Field(default="", alias="GCS_BUCKET")
+    gcs_credentials_path: str = Field(default="", alias="GCS_CREDENTIALS_PATH")
+
+    # Sentry Error Tracking
+    sentry_dsn: str = Field(default="", alias="SENTRY_DSN")
+    sentry_traces_sample_rate: float = Field(default=0.1, alias="SENTRY_TRACES_SAMPLE_RATE")
+    sentry_profiles_sample_rate: float = Field(default=0.1, alias="SENTRY_PROFILES_SAMPLE_RATE")
+
+    # OpenTelemetry / Distributed Tracing
+    otel_enabled: bool = Field(default=False, alias="OTEL_ENABLED")
+    otel_service_name: str = Field(default="fastapi-backend", alias="OTEL_SERVICE_NAME")
+    otel_exporter_otlp_endpoint: str = Field(
+        default="http://localhost:4317", alias="OTEL_EXPORTER_OTLP_ENDPOINT"
+    )
+    otel_exporter_otlp_headers: str = Field(default="", alias="OTEL_EXPORTER_OTLP_HEADERS")
+    otel_traces_sampler: str = Field(default="parentbased_traceidratio", alias="OTEL_TRACES_SAMPLER")
+    otel_traces_sampler_arg: float = Field(default=1.0, alias="OTEL_TRACES_SAMPLER_ARG")
+    otel_log_correlation: bool = Field(default=True, alias="OTEL_LOG_CORRELATION")
+
+    # OAuth2/Social Login
+    # Google OAuth
+    google_client_id: str = Field(default="", alias="GOOGLE_CLIENT_ID")
+    google_client_secret: str = Field(default="", alias="GOOGLE_CLIENT_SECRET")
+    google_redirect_uri: str = Field(
+        default="http://localhost:8000/api/v1/oauth/callback/google",
+        alias="GOOGLE_REDIRECT_URI"
+    )
+
+    # GitHub OAuth
+    github_client_id: str = Field(default="", alias="GITHUB_CLIENT_ID")
+    github_client_secret: str = Field(default="", alias="GITHUB_CLIENT_SECRET")
+    github_redirect_uri: str = Field(
+        default="http://localhost:8000/api/v1/oauth/callback/github",
+        alias="GITHUB_REDIRECT_URI"
+    )
+
+    # Microsoft OAuth
+    microsoft_client_id: str = Field(default="", alias="MICROSOFT_CLIENT_ID")
+    microsoft_client_secret: str = Field(default="", alias="MICROSOFT_CLIENT_SECRET")
+    microsoft_redirect_uri: str = Field(
+        default="http://localhost:8000/api/v1/oauth/callback/microsoft",
+        alias="MICROSOFT_REDIRECT_URI"
+    )
+
     model_config = SettingsConfigDict(
         env_file_encoding="utf-8",
         case_sensitive=True
@@ -101,6 +193,13 @@ class TestSettings(BaseAppSettings):
     rate_limit_window_seconds: int = Field(
         default=60, alias="RATE_LIMIT_WINDOW_SECONDS"
     )
+
+    # Celery runs tasks synchronously in tests
+    celery_task_always_eager: bool = Field(default=True, alias="CELERY_TASK_ALWAYS_EAGER")
+
+    # Disable message brokers in tests
+    rabbitmq_enabled: bool = Field(default=False, alias="RABBITMQ_ENABLED")
+    kafka_enabled: bool = Field(default=False, alias="KAFKA_ENABLED")
 
 
 class ProdSettings(BaseAppSettings):

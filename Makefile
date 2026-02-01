@@ -10,7 +10,8 @@ UVICORN = uvicorn
 ENV_FILE ?= .env.dev
 
 .PHONY: help install dev-install format lint run run-dev run-test run-prod test \
-        migrate upgrade-db downgrade-db init-db clean docker-up docker-down docker-clean docker-logs docker-init-db
+        migrate upgrade-db downgrade-db init-db clean docker-up docker-down docker-clean docker-logs docker-init-db \
+        celery-worker celery-beat celery-flower docker-up-brokers docker-down-brokers
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Help
@@ -39,13 +40,20 @@ help:
 	@echo "  upgrade-db     Apply pending migrations"
 	@echo "  downgrade-db   Rollback last migration"
 	@echo ""
+	@echo "Celery:"
+	@echo "  celery-worker  Start Celery worker locally"
+	@echo "  celery-beat    Start Celery Beat scheduler locally"
+	@echo "  celery-flower  Start Flower monitoring (install flower first)"
+	@echo ""
 	@echo "Docker:"
-	@echo "  docker-up      Start all services"
+	@echo "  docker-up      Start all services (API, DB, Redis, Celery)"
 	@echo "  docker-down    Stop all services"
 	@echo "  docker-clean   Stop and remove everything (volumes, images)"
 	@echo "  docker-build   Build Docker images"
 	@echo "  docker-logs    View container logs"
 	@echo "  docker-init-db Initialize database (first time setup)"
+	@echo "  docker-up-brokers    Start with RabbitMQ and Kafka"
+	@echo "  docker-down-brokers  Stop all services including brokers"
 	@echo ""
 	@echo "Cleanup:"
 	@echo "  clean          Remove cache and temp files"
@@ -136,6 +144,25 @@ migrate-and-upgrade:
 	@make upgrade-db
 
 # ──────────────────────────────────────────────────────────────────────────────
+# Celery
+# ──────────────────────────────────────────────────────────────────────────────
+
+celery-worker:
+	@echo "Starting Celery worker..."
+	@ENVIRONMENT=$(shell grep ENVIRONMENT $(ENV_FILE) | cut -d '=' -f2) \
+		celery -A app.core.celery_app worker --loglevel=info --concurrency=4 --queues=celery,periodic
+
+celery-beat:
+	@echo "Starting Celery Beat..."
+	@ENVIRONMENT=$(shell grep ENVIRONMENT $(ENV_FILE) | cut -d '=' -f2) \
+		celery -A app.core.celery_app beat --loglevel=info
+
+celery-flower:
+	@echo "Starting Flower monitoring..."
+	@ENVIRONMENT=$(shell grep ENVIRONMENT $(ENV_FILE) | cut -d '=' -f2) \
+		celery -A app.core.celery_app flower --port=5555
+
+# ──────────────────────────────────────────────────────────────────────────────
 # Docker
 # ──────────────────────────────────────────────────────────────────────────────
 
@@ -167,6 +194,17 @@ docker-logs:
 
 docker-shell:
 	@docker-compose exec api /bin/bash
+
+docker-up-brokers:
+	@echo "Starting all services with message brokers..."
+	@UID=$$(id -u) GID=$$(id -g) docker-compose -f docker-compose.yml -f docker-compose.brokers.yml up -d
+
+docker-down-brokers:
+	@echo "Stopping all services including brokers..."
+	@docker-compose -f docker-compose.yml -f docker-compose.brokers.yml down
+
+docker-celery-logs:
+	@docker-compose logs -f celery-worker celery-beat
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Cleanup

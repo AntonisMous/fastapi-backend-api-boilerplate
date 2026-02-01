@@ -16,6 +16,7 @@ services:
       - .env.prod
     depends_on:
       - db
+      - redis
     restart: unless-stopped
 
   db:
@@ -34,5 +35,46 @@ services:
       - POSTGRES_PASSWORD=postgres
     restart: unless-stopped
 
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    command: redis-server --appendonly yes
+    restart: unless-stopped
+
+  celery-worker:
+    build:
+      context: .
+      dockerfile: compose/celery/Dockerfile
+    container_name: celery-worker
+    command: /worker_start
+    volumes:
+      - .:/app
+    env_file:
+      - .env.prod
+    depends_on:
+      - db
+      - redis
+    restart: unless-stopped
+
+  celery-beat:
+    build:
+      context: .
+      dockerfile: compose/celery/Dockerfile
+    container_name: celery-beat
+    command: /beat_start
+    volumes:
+      - .:/app
+    env_file:
+      - .env.prod
+    depends_on:
+      - redis
+      - celery-worker
+    restart: unless-stopped
+
 volumes:
   postgres-data:
+  redis-data:

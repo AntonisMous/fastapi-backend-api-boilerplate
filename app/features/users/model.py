@@ -18,5 +18,10 @@ class User(Model):
     class Meta:
         table = "users"
 
+    @property
+    def is_admin(self) -> bool:
+        """Alias for is_superuser for admin checks."""
+        return self.is_superuser
+
     def __str__(self):
         return self.email

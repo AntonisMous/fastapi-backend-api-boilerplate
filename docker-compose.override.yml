@@ -20,6 +20,24 @@ services:
           echo 'Waiting for PostgreSQL...'
           sleep 1
         done
-        echo 'PostgreSQL is ready'
+        until nc -z redis 6379; do
+          echo 'Waiting for Redis...'
+          sleep 1
+        done
+        echo 'PostgreSQL and Redis are ready'
         uvicorn app.main:app --reload --host 0.0.0.0 --port 8080
       "
+
+  celery-worker:
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      - HOME=/tmp
+    env_file:
+      - .env.dev
+
+  celery-beat:
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      - HOME=/tmp
+    env_file:
+      - .env.dev

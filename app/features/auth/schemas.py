@@ -29,3 +29,18 @@ class TokenPayload(BaseModel):
 
 class RefreshTokenRequest(BaseModel):
     refresh_token: str
+
+
+class LoginResponse(BaseModel):
+    """Response from login - may require MFA verification."""
+    access_token: Optional[str] = None
+    refresh_token: Optional[str] = None
+    token_type: str = "bearer"
+    mfa_required: bool = False
+    mfa_token: Optional[str] = None  # Temporary token for MFA verification
+
+
+class MFAVerifyRequest(BaseModel):
+    """Request to complete MFA verification."""
+    mfa_token: str = Field(..., description="Temporary MFA token from login")
+    code: str = Field(..., min_length=6, max_length=16, description="TOTP or backup code")

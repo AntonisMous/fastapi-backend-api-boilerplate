@@ -1,0 +1,29 @@
+#!/bin/bash
+
+set -o errexit
+set -o pipefail
+set -o nounset
+
+echo "Starting Celery worker..."
+
+# Wait for Redis to be ready
+while ! nc -z redis 6379; do
+    echo "Waiting for Redis..."
+    sleep 1
+done
+echo "Redis is ready!"
+
+# Wait for database to be ready
+while ! nc -z db 5432; do
+    echo "Waiting for database..."
+    sleep 1
+done
+echo "Database is ready!"
+
+# Start Celery worker with all queues
+# Priority: high_priority > celery > periodic > bulk
+exec celery -A app.core.celery_app worker \
+    --loglevel=info \
+    --concurrency=${CELERY_WORKER_CONCURRENCY:-4} \
+    --queues=high_priority,celery,periodic,bulk \
+    --hostname=worker@%h

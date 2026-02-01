@@ -1,0 +1,23 @@
+#!/bin/bash
+
+set -o errexit
+set -o pipefail
+set -o nounset
+
+echo "Starting Celery Beat scheduler..."
+
+# Wait for Redis to be ready
+while ! nc -z redis 6379; do
+    echo "Waiting for Redis..."
+    sleep 1
+done
+echo "Redis is ready!"
+
+# Remove stale pidfile if it exists
+rm -f /tmp/celerybeat.pid
+
+# Start Celery Beat
+exec celery -A app.core.celery_app beat \
+    --loglevel=info \
+    --pidfile=/tmp/celerybeat.pid \
+    --scheduler=celery.beat:PersistentScheduler
