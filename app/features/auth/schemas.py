@@ -5,7 +5,7 @@ from pydantic import BaseModel, EmailStr, Field
 
 class LoginRequest(BaseModel):
     email: EmailStr = Field(..., example="user@example.com")
-    password: str = Field(..., example="strongpassword123")
+    password: str = Field(..., min_length=8, max_length=128, example="StrongP@ss123")
 
 
 class TokenPair(BaseModel):

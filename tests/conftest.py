@@ -1,0 +1,87 @@
+# tests/conftest.py
+"""
+Pytest configuration and fixtures for testing.
+"""
+
+import asyncio
+from typing import AsyncGenerator, Generator
+
+import pytest
+import pytest_asyncio
+from httpx import AsyncClient, ASGITransport
+from tortoise import Tortoise
+
+from app.main import app
+from app.core.settings_factory import get_settings
+
+settings = get_settings()
+
+
+@pytest.fixture(scope="session")
+def event_loop() -> Generator:
+    """Create an instance of the default event loop for the test session."""
+    loop = asyncio.get_event_loop_policy().new_event_loop()
+    yield loop
+    loop.close()
+
+
+@pytest_asyncio.fixture(scope="function")
+async def init_db():
+    """Initialize test database."""
+    await Tortoise.init(
+        db_url=str(settings.database_test_url) if settings.database_test_url else str(settings.database_url),
+        modules={"models": ["app.features.users.model"]},
+    )
+    await Tortoise.generate_schemas()
+    yield
+    await Tortoise._drop_databases()
+    await Tortoise.close_connections()
+
+
+@pytest_asyncio.fixture(scope="function")
+async def client(init_db) -> AsyncGenerator[AsyncClient, None]:
+    """Create an async test client."""
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        yield ac
+
+
+@pytest_asyncio.fixture(scope="function")
+async def authenticated_client(client: AsyncClient) -> AsyncGenerator[tuple[AsyncClient, dict], None]:
+    """Create an authenticated test client with a test user."""
+    # Register a test user
+    register_response = await client.post(
+        "/api/v1/auth/register",
+        json={"email": "test@example.com", "password": "TestP@ss123"},
+    )
+    tokens = register_response.json()["data"]
+
+    # Add auth header
+    client.headers["Authorization"] = f"Bearer {tokens['access_token']}"
+
+    yield client, tokens
+
+
+@pytest_asyncio.fixture(scope="function")
+async def superuser_client(client: AsyncClient, init_db) -> AsyncGenerator[tuple[AsyncClient, dict], None]:
+    """Create an authenticated test client with a superuser."""
+    from app.features.users.model import User
+    from app.core.security import hash_password, create_access_token, create_refresh_token
+
+    # Create a superuser directly in the database
+    user = await User.create(
+        email="admin@example.com",
+        hashed_password=hash_password("AdminP@ss123"),
+        is_active=True,
+        is_superuser=True,
+    )
+
+    tokens = {
+        "access_token": create_access_token({"sub": str(user.id)}),
+        "refresh_token": create_refresh_token({"sub": str(user.id)}),
+    }
+
+    # Add auth header
+    client.headers["Authorization"] = f"Bearer {tokens['access_token']}"
+
+    yield client, tokens

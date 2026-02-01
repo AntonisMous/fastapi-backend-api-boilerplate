@@ -8,7 +8,7 @@ services:
     container_name: fastapi-backend
     command: /start
     volumes:
-      - .:/usr/src/app
+      - .:/app
       - ./uploads:/uploads
     ports:
       - "8000:8080"

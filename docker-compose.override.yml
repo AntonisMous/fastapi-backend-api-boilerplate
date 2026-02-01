@@ -1,0 +1,25 @@
+# docker-compose.override.yml
+# Development overrides - automatically loaded by docker-compose
+# This file ensures proper file permissions when mounting volumes
+
+version: '3.8'
+
+services:
+  api:
+    # Run as host user to avoid permission issues with mounted volumes
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      - HOME=/tmp
+    # Use dev environment file for local development
+    env_file:
+      - .env.dev
+    # Override command for development with hot reload
+    command: >
+      sh -c "
+        until nc -z db 5432; do
+          echo 'Waiting for PostgreSQL...'
+          sleep 1
+        done
+        echo 'PostgreSQL is ready'
+        uvicorn app.main:app --reload --host 0.0.0.0 --port 8080
+      "

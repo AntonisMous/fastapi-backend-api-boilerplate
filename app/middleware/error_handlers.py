@@ -101,12 +101,12 @@ async def generic_exception_handler(request: Request, exc: Exception):
     )
 
 async def configuration_error_handler(request: Request, exc: ConfigurationError):
+    logger.error(f"ConfigurationError: {str(exc)}")
     return JSONResponse(
         status_code=500,
         content={
-            "success": False,
-            "error": "Database configuration error",
-            "detail": str(exc),
+            "detail": "Database configuration error",
+            "correlation_id": get_correlation_id(),
         },
     )
 

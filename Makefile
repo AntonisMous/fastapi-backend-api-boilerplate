@@ -1,4 +1,4 @@
-# ──────────────────────────────────────────────────────────────────────────────
+    # ──────────────────────────────────────────────────────────────────────────────
 # FastAPI Backend Service Boilerplate - Makefile
 # ──────────────────────────────────────────────────────────────────────────────
 
@@ -10,7 +10,7 @@ UVICORN = uvicorn
 ENV_FILE ?= .env.dev
 
 .PHONY: help install dev-install format lint run run-dev run-test run-prod test \
-        migrate upgrade-db downgrade-db init-db clean docker-up docker-down docker-logs
+        migrate upgrade-db downgrade-db init-db clean docker-up docker-down docker-clean docker-logs docker-init-db
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Help
@@ -42,8 +42,10 @@ help:
 	@echo "Docker:"
 	@echo "  docker-up      Start all services"
 	@echo "  docker-down    Stop all services"
+	@echo "  docker-clean   Stop and remove everything (volumes, images)"
 	@echo "  docker-build   Build Docker images"
 	@echo "  docker-logs    View container logs"
+	@echo "  docker-init-db Initialize database (first time setup)"
 	@echo ""
 	@echo "Cleanup:"
 	@echo "  clean          Remove cache and temp files"
@@ -139,15 +141,26 @@ migrate-and-upgrade:
 
 docker-up:
 	@echo "Starting Docker services..."
-	@docker-compose up -d
+	@UID=$$(id -u) GID=$$(id -g) docker-compose up -d
+
+docker-init-db:
+	@echo "Initializing database with Aerich (first time setup)..."
+	@UID=$$(id -u) GID=$$(id -g) docker-compose exec api aerich init -t app.core.db.TORTOISE_ORM
+	@UID=$$(id -u) GID=$$(id -g) docker-compose exec api aerich init-db
+	@echo "Database initialized successfully!"
 
 docker-down:
 	@echo "Stopping Docker services..."
 	@docker-compose down
 
+docker-clean:
+	@echo "Stopping and removing all Docker resources (containers, volumes, images)..."
+	@docker-compose down -v --rmi all --remove-orphans
+	@echo "Docker cleanup complete!"
+
 docker-build:
 	@echo "Building Docker images..."
-	@docker-compose build
+	@UID=$$(id -u) GID=$$(id -g) docker-compose build
 
 docker-logs:
 	@docker-compose logs -f

@@ -1,8 +1,9 @@
-#app/core/custom_logger.py
+# app/core/custom_logger.py
 """
 Logging configuration for the application.
 
 This module provides a customized logger with formatting and handlers already configured.
+Supports both JSON (production) and detailed text (development) formats.
 """
 
 import logging
@@ -12,18 +13,19 @@ from logging import Logger
 from typing import Optional
 
 from app.core.log_filter import CorrelationIdFilter
+from app.core.json_logger import JSONFormatter, DetailedFormatter
 from app.core.settings_factory import get_settings
-
-DEFAULT_LOG_FORMAT = (
-    "%(asctime)s - %(levelname)s - %(name)s - %(correlation_id)s - %(message)s"
-)
 
 
 class CustomLogger:
     """Custom logger with pre-configured handlers and formatter."""
 
     def __init__(
-        self, name: str, log_level: int = logging.INFO, log_format: Optional[str] = None
+        self,
+        name: str,
+        log_level: int = logging.INFO,
+        use_json: bool = False,
+        service_name: str = "fastapi-backend",
     ) -> None:
         """
         Initialize the CustomLogger.
@@ -31,7 +33,8 @@ class CustomLogger:
         Args:
             name: The name of the logger (usually __name__)
             log_level: Logging level (e.g., logging.INFO)
-            log_format: Custom log format (optional)
+            use_json: Whether to use JSON format (for production)
+            service_name: Service name to include in JSON logs
         """
         self.logger = logging.getLogger(name)
         self.logger.setLevel(log_level)
@@ -44,8 +47,12 @@ class CustomLogger:
         console_handler = logging.StreamHandler(sys.stdout)
         console_handler.setLevel(log_level)
 
-        # Formatter with correlation ID
-        formatter = logging.Formatter(log_format or DEFAULT_LOG_FORMAT)
+        # Choose formatter based on environment
+        if use_json:
+            formatter = JSONFormatter(service_name=service_name)
+        else:
+            formatter = DetailedFormatter()
+
         console_handler.setFormatter(formatter)
 
         # Add correlation ID filter
@@ -53,6 +60,9 @@ class CustomLogger:
 
         # Add handler to logger
         self.logger.addHandler(console_handler)
+
+        # Prevent propagation to root logger
+        self.logger.propagate = False
 
     def get_logger(self) -> Logger:
         """
@@ -76,8 +86,13 @@ def get_logger(name: str) -> Logger:
         Logger: Configured and cached logger instance
     """
     settings = get_settings()
+
+    # Use JSON logging in production, detailed text in dev/test
+    use_json = settings.environment == "prod"
+
     return CustomLogger(
         name=name,
         log_level=getattr(logging, settings.log_level.upper(), logging.INFO),
-        log_format=settings.log_format,
+        use_json=use_json,
+        service_name=settings.app_name,
     ).get_logger()

@@ -1,13 +1,14 @@
 # app/dependencies/auth.py
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
+from jose import JWTError
 
 from app.core.security import decode_token
-from app.models.user import User
-from app.schemas.auth import TokenPayload
+from app.features.users.model import User
+from app.features.auth.schemas import TokenPayload
 
 # This tells Swagger where to send tokens (Authorization: Bearer <token>)
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
 
 
 async def get_current_user(token: str = Depends(oauth2_scheme)) -> User:
@@ -23,20 +24,24 @@ async def get_current_user(token: str = Depends(oauth2_scheme)) -> User:
     Raises:
         HTTPException: If the token is invalid or user does not exist.
     """
+    credentials_exception = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Invalid authentication credentials",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
     try:
         payload = decode_token(token)
         if payload.get("type") != "access":
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid token type",
+                headers={"WWW-Authenticate": "Bearer"},
             )
         token_data = TokenPayload(**payload)
 
-    except Exception:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid authentication credentials",
-        )
+    except JWTError:
+        raise credentials_exception
 
     user = await User.get_or_none(id=token_data.sub)
 
@@ -44,6 +49,53 @@ async def get_current_user(token: str = Depends(oauth2_scheme)) -> User:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="User not found or inactive",
+            headers={"WWW-Authenticate": "Bearer"},
         )
 
     return user
+
+
+async def get_current_active_user(
+    current_user: User = Depends(get_current_user),
+) -> User:
+    """
+    Dependency to get the current active user.
+
+    Args:
+        current_user: The current authenticated user.
+
+    Returns:
+        User: The current active user.
+
+    Raises:
+        HTTPException: If the user is inactive.
+    """
+    if not current_user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Inactive user",
+        )
+    return current_user
+
+
+async def get_current_superuser(
+    current_user: User = Depends(get_current_user),
+) -> User:
+    """
+    Dependency to get the current superuser (admin).
+
+    Args:
+        current_user: The current authenticated user.
+
+    Returns:
+        User: The current superuser.
+
+    Raises:
+        HTTPException: If the user is not a superuser.
+    """
+    if not current_user.is_superuser:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Not enough permissions",
+        )
+    return current_user

@@ -3,8 +3,8 @@
 FROM python:3.10.4-slim-buster AS builder
 
 # Set environment variables
-ENV PYTHONDONTWRITEBYTECODE 1
-ENV PYTHONUNBUFFERED 1
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
 
 WORKDIR /build
 
@@ -25,8 +25,8 @@ RUN pip install --upgrade pip && pip install --prefix=/install -r requirements.t
 FROM python:3.10.4-slim-buster
 
 # Set environment variables
-ENV PYTHONDONTWRITEBYTECODE 1
-ENV PYTHONUNBUFFERED 1
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
 
 # Create application user
 RUN addgroup --system fastapi \
@@ -41,7 +41,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 # Set working directory
-ENV APP_HOME=/home/user-auth-service
+ENV APP_HOME=/app
 WORKDIR $APP_HOME
 
 # Copy only the installed packages

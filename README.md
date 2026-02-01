@@ -90,21 +90,36 @@ A production-ready FastAPI backend service boilerplate with authentication, user
    cd backend-service-boilerplate
    ```
 
-2. **Create environment file:**
+2. **Start the services:**
    ```bash
-   cp .env.example .env.prod
-   # Edit .env.prod with your configuration
+   make docker-up
    ```
 
-3. **Start the services:**
+   > **Note:** The project uses `docker-compose.override.yml` for development, which:
+   > - Runs the container as your host user (avoiding permission issues)
+   > - Uses `.env.dev` for configuration
+   > - Enables hot reload for code changes
+
+3. **Initialize the database (first time only):**
    ```bash
-   docker-compose up -d
+   make docker-init-db
    ```
 
 4. **Access the API:**
    - API: http://localhost:8000
    - Swagger UI: http://localhost:8000/docs
    - ReDoc: http://localhost:8000/redoc
+
+### Production Deployment
+
+For production, use `docker-compose` without the override file:
+
+```bash
+# Build and run with production settings
+docker-compose -f docker-compose.yml up -d --build
+```
+
+This uses `.env.prod` and runs with Gunicorn workers.
 
 ### Local Development
 
@@ -172,6 +187,96 @@ A production-ready FastAPI backend service boilerplate with authentication, user
 |--------|----------|-------------|
 | GET | `/` | Health check |
 
+## API Usage Examples
+
+> **Password Requirements:** Passwords must be at least 8 characters and contain: uppercase letter, lowercase letter, digit, and special character (!@#$%^&*(),.?":{}|<>)
+
+### 1. Register a new user
+
+```bash
+curl -X POST http://localhost:8000/api/v1/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "user@example.com",
+    "password": "StrongP@ss123"
+  }'
+```
+
+Response:
+```json
+{
+  "id": 1,
+  "email": "user@example.com",
+  "is_active": true,
+  "is_superuser": false,
+  "created_at": "2024-01-01T00:00:00",
+  "updated_at": "2024-01-01T00:00:00"
+}
+```
+
+### 2. Login and get tokens
+
+```bash
+curl -X POST http://localhost:8000/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "user@example.com",
+    "password": "StrongP@ss123"
+  }'
+```
+
+Response:
+```json
+{
+  "access_token": "eyJhbGciOiJIUzI1NiIs...",
+  "refresh_token": "eyJhbGciOiJIUzI1NiIs...",
+  "token_type": "bearer"
+}
+```
+
+### 3. Get current user profile (authenticated)
+
+```bash
+curl -X GET http://localhost:8000/api/v1/users/me \
+  -H "Authorization: Bearer <access_token>"
+```
+
+### 4. List all users (authenticated)
+
+```bash
+curl -X GET "http://localhost:8000/api/v1/users/?skip=0&limit=10" \
+  -H "Authorization: Bearer <access_token>"
+```
+
+### 5. Update a user (authenticated)
+
+```bash
+curl -X PUT http://localhost:8000/api/v1/users/1 \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <access_token>" \
+  -d '{
+    "email": "newemail@example.com"
+  }'
+```
+
+### 6. Refresh access token
+
+```bash
+curl -X POST http://localhost:8000/api/v1/auth/refresh \
+  -H "Content-Type: application/json" \
+  -d '{
+    "refresh_token": "<refresh_token>"
+  }'
+```
+
+### 7. Health check
+
+```bash
+curl -X GET http://localhost:8000/api/v1/health/
+```
+
+> **Tip:** You can also explore the API interactively at http://localhost:8000/docs (Swagger UI)
+
 ## Configuration
 
 ### Environment Variables
@@ -210,19 +315,34 @@ Before deploying to production:
 ### Available Make Commands
 
 ```bash
+# Setup
 make install          # Install dependencies
 make dev-install      # Install with dev dependencies
+
+# Development
 make run-dev          # Run development server
 make run-test         # Run with test config
 make run-prod         # Run with prod config
 make test             # Run tests
 make format           # Format code (black + isort)
 make lint             # Lint code (flake8)
-make init-db          # Initialize database
+
+# Database
+make init-db          # Initialize database (local)
 make migrate          # Create migration
 make upgrade-db       # Apply migrations
 make downgrade-db     # Rollback migration
-make clean-pyc        # Remove Python cache files
+
+# Docker
+make docker-up        # Start all services
+make docker-down      # Stop all services
+make docker-clean     # Stop and remove everything (volumes, images)
+make docker-build     # Build Docker images
+make docker-logs      # View container logs
+make docker-init-db   # Initialize database (first time setup in Docker)
+
+# Cleanup
+make clean            # Remove Python cache files
 ```
 
 ### Database Migrations
@@ -306,19 +426,22 @@ In `app/core/db.py`, add your model to `TORTOISE_ORM["apps"]["models"]["models"]
 
 ```bash
 # Build images
-docker-compose build
+make docker-build
 
 # Start services
-docker-compose up -d
+make docker-up
+
+# Initialize database (first time only)
+make docker-init-db
 
 # View logs
-docker-compose logs -f api
+make docker-logs
 
 # Stop services
-docker-compose down
+make docker-down
 
-# Stop and remove volumes
-docker-compose down -v
+# Stop and remove everything (volumes, images, orphans)
+make docker-clean
 ```
 
 ### Production deployment

@@ -7,6 +7,8 @@ from app.features.users.schemas import UserUpdate
 from app.utils.pagination import PageParams, paginate
 from app.utils.response import create_paginated_response
 from app.core.context import get_correlation_id
+from app.core.exceptions import ResourceNotFoundException
+from app.core.security import hash_password
 
 
 class UserService:
@@ -30,9 +32,14 @@ class UserService:
     async def update_user(user_id: int, user_update: UserUpdate) -> dict:
         user = await UserRepository.get_user_by_id(user_id)
         if not user:
-            raise Exception("User not found")
+            raise ResourceNotFoundException("User", str(user_id))
 
-        await UserRepository.update_user(user, **user_update.model_dump(exclude_unset=True))
+        # Prepare update data, hash password if provided
+        update_data = user_update.model_dump(exclude_unset=True)
+        if "password" in update_data:
+            update_data["hashed_password"] = hash_password(update_data.pop("password"))
+
+        await UserRepository.update_user(user, **update_data)
         return {
             "id": user.id,
             "email": user.email,
@@ -45,7 +52,7 @@ class UserService:
     async def deactivate_user(user_id: int) -> dict:
         user = await UserRepository.get_user_by_id(user_id)
         if not user:
-            raise Exception("User not found")
+            raise ResourceNotFoundException("User", str(user_id))
 
         await UserRepository.deactivate_user(user)
         return {

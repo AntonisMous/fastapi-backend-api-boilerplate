@@ -1,17 +1,21 @@
 #app/core/config.py
+import secrets
 from typing import List, Optional
 
-from pydantic import AnyUrl, Field
+from pydantic import AnyUrl, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from app.core.env_loader import load_environment
 load_environment()
 
+# Default secret key marker - used to detect if secret key was not set
+_DEFAULT_SECRET_KEY = "CHANGE-ME-IN-PRODUCTION"
+
 
 class BaseAppSettings(BaseSettings):
     # Metadata
-    app_name: str = Field(default="User Authentication API", alias="APP_NAME")
+    app_name: str = Field(default="FastAPI Backend Service", alias="APP_NAME")
     app_description: str = Field(
-        default="This API is used for User Authentication", alias="APP_DESCRIPTION"
+        default="A production-ready FastAPI backend service boilerplate", alias="APP_DESCRIPTION"
     )
     app_version: str = Field(default="1.0.0", alias="APP_VERSION")
 
@@ -32,7 +36,7 @@ class BaseAppSettings(BaseSettings):
     )
 
     # Security
-    secret_key: str = Field(default="your-super-secret-key", alias="SECRET_KEY")
+    secret_key: str = Field(default=_DEFAULT_SECRET_KEY, alias="SECRET_KEY")
     algorithm: str = Field(default="HS256", alias="ALGORITHM")
     access_token_expire_minutes: int = Field(default=30, alias="ACCESS_TOKEN_EXPIRE_MINUTES")
     refresh_token_expire_minutes: int = Field(default=60 * 24 * 7, alias="REFRESH_TOKEN_EXPIRE_MINUTES")  # 7 days
@@ -119,3 +123,35 @@ class ProdSettings(BaseAppSettings):
     rate_limit_window_seconds: int = Field(
         default=60, alias="RATE_LIMIT_WINDOW_SECONDS"
     )
+
+    @model_validator(mode="after")
+    def validate_production_settings(self) -> "ProdSettings":
+        """Validate critical settings for production environment."""
+        # Ensure secret key is not the default
+        if self.secret_key == _DEFAULT_SECRET_KEY:
+            raise ValueError(
+                "SECRET_KEY must be set to a secure value in production. "
+                "Generate one with: openssl rand -hex 32"
+            )
+
+        # Ensure secret key has sufficient entropy (at least 32 characters)
+        if len(self.secret_key) < 32:
+            raise ValueError(
+                "SECRET_KEY must be at least 32 characters long for production"
+            )
+
+        # Prevent wildcard CORS with credentials (security vulnerability)
+        if "*" in self.allowed_hosts and self.allow_credentials:
+            raise ValueError(
+                "CORS misconfiguration: Cannot use wildcard '*' in ALLOWED_HOSTS "
+                "when ALLOW_CREDENTIALS is True. This is a security vulnerability."
+            )
+
+        # Warn about placeholder domain
+        if "yourdomain.com" in self.allowed_hosts:
+            raise ValueError(
+                "ALLOWED_HOSTS contains placeholder 'yourdomain.com'. "
+                "Please set your actual domain(s)."
+            )
+
+        return self
