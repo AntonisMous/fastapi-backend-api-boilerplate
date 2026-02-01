@@ -1,8 +1,11 @@
 # app/features/auth/service.py
 
+from typing import Optional
+
 from jose import JWTError
 
 from app.features.users.model import User
+from app.features.tenants.service import TenantService
 from app.core.security import hash_password, verify_password, create_access_token, create_refresh_token
 from app.features.auth.schemas import TokenPair
 from tortoise.exceptions import IntegrityError
@@ -16,14 +19,22 @@ _DUMMY_HASH = hash_password("dummy-password-for-timing-attack-prevention")
 
 class AuthService:
     @staticmethod
-    async def register_user(email: str, password: str) -> TokenPair:
+    async def register_user(
+        email: str,
+        password: str,
+        tenant_name: Optional[str] = None,
+    ) -> TokenPair:
         try:
-
             async with in_transaction():
+                tenant = None
+                if tenant_name:
+                    tenant = await TenantService.create_tenant(tenant_name)
+
                 user = await User.create(
                     email=email.lower(),
                     hashed_password=hash_password(password),
                     is_active=True,
+                    tenant_id=tenant.id if tenant else None,
                 )
             access_token = create_access_token({"sub": str(user.id)})
             refresh_token = create_refresh_token({"sub": str(user.id)})

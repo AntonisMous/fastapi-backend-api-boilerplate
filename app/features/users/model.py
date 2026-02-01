@@ -10,6 +10,7 @@ class User(Model):
     hashed_password = fields.CharField(max_length=255)
     is_active = fields.BooleanField(default=True)
     is_superuser = fields.BooleanField(default=False)  # optional: for admin features
+    tenant = fields.ForeignKeyField('models.Tenant', related_name='users', null=True)
 
     created_at = fields.DatetimeField(auto_now_add=True)
     updated_at = fields.DatetimeField(auto_now=True)

@@ -5,6 +5,7 @@ from jose import JWTError
 
 from app.core.security import decode_token
 from app.features.users.model import User
+from app.features.tenants.model import Tenant
 from app.features.auth.schemas import TokenPayload
 
 # This tells Swagger where to send tokens (Authorization: Bearer <token>)
@@ -99,3 +100,32 @@ async def get_current_superuser(
             detail="Not enough permissions",
         )
     return current_user
+
+
+async def get_current_tenant(
+    current_user: User = Depends(get_current_active_user),
+) -> Tenant:
+    """
+    Dependency to get the tenant of the current authenticated user.
+
+    Args:
+        current_user: The current active user.
+
+    Returns:
+        Tenant: The tenant associated with the user.
+
+    Raises:
+        HTTPException: If the user is not associated with a tenant or tenant is inactive.
+    """
+    if not current_user.tenant_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="User not associated with a tenant",
+        )
+    tenant = await Tenant.get_or_none(id=current_user.tenant_id)
+    if not tenant or not tenant.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Tenant not found or inactive",
+        )
+    return tenant

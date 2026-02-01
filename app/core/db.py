@@ -20,8 +20,10 @@ def get_db_config():
         "apps": {
             "models": {
                 "models": [
-                    "app.features.users.model",  # Your models here
-                    "aerich.models",             # Migrations models
+                    "app.features.users.model",
+                    "app.features.tenants.model",
+                    "app.features.items.model",
+                    "aerich.models",  # Migrations models
                 ],
                 "default_connection": "default",
             },

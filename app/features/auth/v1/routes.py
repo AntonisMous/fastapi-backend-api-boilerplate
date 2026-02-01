@@ -1,7 +1,7 @@
 # app/features/auth/v1/routes.py
 
 from fastapi import APIRouter
-from app.features.auth.schemas import LoginRequest, RefreshTokenRequest
+from app.features.auth.schemas import LoginRequest, RegisterRequest, RefreshTokenRequest
 from app.features.auth.service import AuthService
 from app.utils.response import create_success_response
 from app.core.context import get_correlation_id
@@ -10,8 +10,12 @@ router = APIRouter()
 
 
 @router.post("/register", summary="Register a new user")
-async def register(payload: LoginRequest):
-    tokens = await AuthService.register_user(email=payload.email, password=payload.password)
+async def register(payload: RegisterRequest):
+    tokens = await AuthService.register_user(
+        email=payload.email,
+        password=payload.password,
+        tenant_name=payload.tenant_name,
+    )
     return create_success_response(tokens.model_dump(), request_id=get_correlation_id())
 
 

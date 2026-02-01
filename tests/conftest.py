@@ -27,14 +27,17 @@ def event_loop() -> Generator:
 
 @pytest_asyncio.fixture(scope="function")
 async def init_db():
-    """Initialize test database."""
+    """Initialize test database using SQLite for isolation."""
     await Tortoise.init(
-        db_url=str(settings.database_test_url) if settings.database_test_url else str(settings.database_url),
-        modules={"models": ["app.features.users.model"]},
+        db_url="sqlite://:memory:",
+        modules={"models": [
+            "app.features.users.model",
+            "app.features.tenants.model",
+            "app.features.items.model",
+        ]},
     )
     await Tortoise.generate_schemas()
     yield
-    await Tortoise._drop_databases()
     await Tortoise.close_connections()
 
 
@@ -80,6 +83,26 @@ async def superuser_client(client: AsyncClient, init_db) -> AsyncGenerator[tuple
         "access_token": create_access_token({"sub": str(user.id)}),
         "refresh_token": create_refresh_token({"sub": str(user.id)}),
     }
+
+    # Add auth header
+    client.headers["Authorization"] = f"Bearer {tokens['access_token']}"
+
+    yield client, tokens
+
+
+@pytest_asyncio.fixture(scope="function")
+async def tenant_authenticated_client(client: AsyncClient) -> AsyncGenerator[tuple[AsyncClient, dict], None]:
+    """Create an authenticated test client with a test user that has a tenant."""
+    # Register a test user with a tenant
+    register_response = await client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "tenant_user@example.com",
+            "password": "TestP@ss123",
+            "tenant_name": "Test Tenant",
+        },
+    )
+    tokens = register_response.json()["data"]
 
     # Add auth header
     client.headers["Authorization"] = f"Bearer {tokens['access_token']}"
