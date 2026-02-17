@@ -124,6 +124,12 @@ class BaseAppSettings(BaseSettings):
     otel_traces_sampler: str = Field(default="parentbased_traceidratio", alias="OTEL_TRACES_SAMPLER")
     otel_traces_sampler_arg: float = Field(default=1.0, alias="OTEL_TRACES_SAMPLER_ARG")
     otel_log_correlation: bool = Field(default=True, alias="OTEL_LOG_CORRELATION")
+    otel_console_export: bool = Field(default=False, alias="OTEL_CONSOLE_EXPORT")
+
+    # Profiling & Performance
+    profiling_enabled: bool = Field(default=True, alias="PROFILING_ENABLED")
+    slow_query_threshold_ms: float = Field(default=100.0, alias="SLOW_QUERY_THRESHOLD_MS")
+    slow_request_threshold_ms: float = Field(default=1000.0, alias="SLOW_REQUEST_THRESHOLD_MS")
 
     # OAuth2/Social Login
     # Google OAuth

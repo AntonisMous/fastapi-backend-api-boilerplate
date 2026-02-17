@@ -113,3 +113,105 @@ async def generate_task_report(self, **kwargs) -> Dict[str, Any]:
         logger.info("Published task report to message broker")
 
     return report
+
+
+@logged_task(
+    celery_app,
+    name="app.tasks.periodic.execute_retention_policies",
+    max_retries=3,
+    default_retry_delay=300,
+)
+async def execute_retention_policies(self, tenant_id: int = None, **kwargs) -> Dict[str, Any]:
+    """
+    Execute data retention policies.
+
+    Runs all active retention policies to delete/anonymize/archive
+    data that has exceeded its retention period.
+
+    This task runs daily and is essential for GDPR compliance.
+
+    Args:
+        tenant_id: Optional tenant ID to filter policies
+
+    Returns:
+        Dictionary with execution results
+    """
+    from app.features.privacy.retention_service import RetentionService
+
+    logger.info("Executing data retention policies...")
+
+    results = await RetentionService.execute_all_policies(tenant_id=tenant_id)
+
+    logger.info(
+        f"Retention execution complete: {results['succeeded']}/{results['executed']} "
+        f"policies succeeded, {results['total_records_processed']} records processed"
+    )
+
+    return results
+
+
+@logged_task(
+    celery_app,
+    name="app.tasks.periodic.process_data_subject_requests",
+    max_retries=3,
+    default_retry_delay=60,
+)
+async def process_data_subject_requests(self, **kwargs) -> Dict[str, Any]:
+    """
+    Process pending data subject requests (export/deletion).
+
+    Automatically processes GDPR requests that are pending.
+    This helps meet the 30-day response requirement.
+
+    Returns:
+        Dictionary with processing results
+    """
+    from app.features.privacy.model import (
+        DataSubjectRequest,
+        DataRequestStatus,
+        DataRequestType,
+    )
+    from app.features.privacy.data_export_service import DataExportService
+    from app.features.privacy.data_deletion_service import DataDeletionService
+
+    logger.info("Processing pending data subject requests...")
+
+    # Get pending requests
+    pending_requests = await DataSubjectRequest.filter(
+        status=DataRequestStatus.PENDING,
+    ).order_by("created_at").limit(10)  # Process 10 at a time
+
+    results = {
+        "processed": 0,
+        "exports": 0,
+        "deletions": 0,
+        "failed": 0,
+        "errors": [],
+    }
+
+    for request in pending_requests:
+        try:
+            if request.request_type == DataRequestType.EXPORT:
+                await DataExportService.process_export_request(request.id)
+                results["exports"] += 1
+            elif request.request_type == DataRequestType.DELETION:
+                await DataDeletionService.process_deletion_request(request.id)
+                results["deletions"] += 1
+
+            results["processed"] += 1
+            logger.info(f"Processed data request {request.id}")
+
+        except Exception as e:
+            logger.error(f"Failed to process request {request.id}: {e}")
+            results["failed"] += 1
+            results["errors"].append({
+                "request_id": request.id,
+                "error": str(e),
+            })
+
+    logger.info(
+        f"Data subject requests: {results['processed']} processed, "
+        f"{results['failed']} failed"
+    )
+
+    return results

@@ -1,28 +1,65 @@
 # FastAPI Backend Service Boilerplate
 
-A production-ready FastAPI backend service boilerplate with authentication, user management, background task processing, and best practices for scalable API development.
+A production-ready, enterprise-grade FastAPI backend service boilerplate with comprehensive authentication, security, observability, and compliance features for scalable SaaS applications.
 
 ## Features
 
+### Core
 - **FastAPI Framework** - Modern, fast async Python web framework
-- **JWT Authentication** - Secure token-based auth with access & refresh tokens
-- **User Management** - Complete CRUD operations for users
 - **Multi-Tenancy** - Built-in tenant isolation for SaaS applications
 - **PostgreSQL + Tortoise ORM** - Async database with powerful ORM
 - **Database Migrations** - Aerich migration system
-- **Celery + Redis** - Background task processing with scheduling
-- **Message Brokers** - Optional RabbitMQ and Kafka integration
-- **Docker Ready** - Multi-stage builds with Docker Compose
-- **Environment Management** - Separate configs for dev/test/prod
-- **Rate Limiting** - Configurable request throttling
-- **Correlation IDs** - Request tracing for debugging
-- **Structured Logging** - Production-ready logging with context
 - **API Versioning** - Built-in v1 prefix for future expansion
 - **OpenAPI Docs** - Auto-generated Swagger UI & ReDoc
-- **Comprehensive Health Checks** - Database, Redis, brokers, workers
-- **WebSocket Task Updates** - Real-time task progress via WebSocket
+
+### Authentication & Security
+- **JWT Authentication** - Access & refresh tokens with configurable expiration
+- **OAuth2/Social Login** - Google, GitHub, Microsoft integration
+- **Two-Factor Authentication** - TOTP-based MFA with backup codes
+- **Session Management** - Device tracking, concurrent session limits
+- **Password Policies** - Complexity rules, breach detection (HaveIBeenPwned)
+- **Brute Force Protection** - Progressive lockouts, IP & account-level
+- **Suspicious Activity Detection** - New device/location, impossible travel detection
+- **Request Signing** - HMAC-based request verification with replay protection
+- **Security Headers** - CSP, HSTS, X-Frame-Options middleware
+- **IP Filtering** - Allowlist/blocklist with CIDR support
+- **API Key Authentication** - Scoped API keys with expiration
+
+### Data & Storage
+- **File Storage** - Local, S3, Google Cloud Storage backends
+- **Field-level Encryption** - Fernet-based encryption for sensitive data
+- **Soft Deletes** - Recoverable deletion with automatic purging
+- **Full-text Search** - Meilisearch and Elasticsearch integration
+- **Caching** - Redis-based with tag invalidation, stampede protection
+
+### Background Processing
+- **Celery + Redis** - Distributed task processing with scheduling
+- **Message Brokers** - RabbitMQ and Kafka integration (simultaneous)
+- **Workflows** - Multi-step task orchestration with DAG support
 - **Dead Letter Queue** - Failed task management and retry
-- **Prometheus Metrics** - Production-ready metrics for monitoring
+- **WebSocket Updates** - Real-time task progress
+
+### Observability
+- **Distributed Tracing** - OpenTelemetry with Jaeger/OTLP export
+- **Prometheus Metrics** - HTTP, database, cache, business metrics
+- **Deep Health Checks** - Database, Redis, brokers, disk, memory, CPU
+- **Performance Profiling** - Slow query detection, request profiling
+- **Structured Logging** - Correlation IDs, context propagation
+
+### Compliance & Privacy (GDPR)
+- **Consent Management** - Track user consent with audit trail
+- **Data Export** - Right to access (download all user data)
+- **Data Deletion** - Right to be forgotten (anonymization/deletion)
+- **Data Retention** - Configurable policies with automated purging
+- **Audit Logging** - Comprehensive action logging
+
+### Enterprise Features
+- **Feature Flags** - Tenant/user-level feature toggles
+- **Webhooks** - Outbound event notifications with retry
+- **Batch Operations** - Bulk create/update/delete with transactions
+- **User Impersonation** - Admin access with full audit trail
+- **Notifications** - In-app notifications with push token support
+- **Rate Limiting** - Configurable request throttling
 
 ## Tech Stack
 
@@ -31,67 +68,64 @@ A production-ready FastAPI backend service boilerplate with authentication, user
 | Framework | FastAPI 0.104.1 |
 | ORM | Tortoise ORM 0.19.3 |
 | Database | PostgreSQL + asyncpg |
-| Migrations | Aerich 0.7.2 |
-| Task Queue | Celery 5.3.4 + Redis |
+| Cache | Redis 5.0.1 |
+| Task Queue | Celery 5.3.4 |
 | Message Brokers | RabbitMQ (aio-pika) + Kafka (aiokafka) |
 | Auth | python-jose (JWT) + passlib + bcrypt |
-| Validation | Pydantic 2.4.2 |
-| Server | Uvicorn (dev) / Gunicorn (prod) |
-| Monitoring | Prometheus (prometheus-client 0.19.0) |
-| Real-time | WebSockets (websockets 12.0) |
-| Testing | pytest 7.4.3 + httpx |
+| MFA | pyotp + qrcode |
+| Tracing | OpenTelemetry 1.22.0 |
+| Metrics | prometheus-client 0.19.0 |
+| Search | Meilisearch + Elasticsearch |
+| Storage | aioboto3 (S3) + google-cloud-storage |
+| Encryption | cryptography (Fernet) |
 
 ## Project Structure
 
 ```
 ├── app/
-│   ├── api/
-│   │   └── v1/                 # API version 1 routes
+│   ├── api/v1/                    # API version 1 routes
 │   ├── core/
-│   │   ├── config.py           # Settings management
-│   │   ├── db.py               # Database configuration
-│   │   ├── celery_app.py       # Celery configuration
-│   │   ├── security.py         # JWT & password hashing
-│   │   ├── exceptions.py       # Custom exceptions
-│   │   ├── custom_logger.py    # Logging configuration
-│   │   ├── metrics.py          # Prometheus metrics
-│   │   ├── websocket_manager.py # WebSocket connection manager
-│   │   └── task_broadcaster.py # Redis pub/sub for task updates
+│   │   ├── config.py              # Settings management
+│   │   ├── db.py                  # Database configuration
+│   │   ├── celery_app.py          # Celery configuration
+│   │   ├── security.py            # JWT & password hashing
+│   │   ├── cache.py               # Redis caching utilities
+│   │   ├── encryption.py          # Field-level encryption
+│   │   ├── circuit_breaker.py     # Circuit breaker pattern
+│   │   └── soft_delete.py         # Soft delete mixin
 │   ├── features/
-│   │   ├── auth/               # Authentication module
-│   │   ├── users/              # User management module
-│   │   ├── tenants/            # Multi-tenancy module
-│   │   ├── items/              # Example CRUD module
-│   │   ├── task_logs/          # Task logging & management
-│   │   ├── health/             # Health check module
-│   │   └── metrics/            # Prometheus metrics module
-│   ├── messaging/              # Message broker abstraction
-│   │   ├── base.py             # Publisher interface
-│   │   ├── rabbitmq.py         # RabbitMQ implementation
-│   │   ├── kafka.py            # Kafka implementation
-│   │   ├── factory.py          # Publisher factory
-│   │   └── manager.py          # Connection manager
-│   ├── tasks/                  # Celery tasks
-│   │   ├── base.py             # Base task with logging
-│   │   ├── periodic.py         # Scheduled tasks
-│   │   └── data_sync.py        # Data sync tasks
-│   ├── middleware/             # Custom middleware
-│   ├── dependencies/           # FastAPI dependencies
-│   ├── utils/                  # Utility functions
-│   └── main.py                 # Application entry point
-├── compose/
-│   ├── fastapi/                # FastAPI Docker config
-│   ├── celery/                 # Celery Docker config
-│   └── db/                     # PostgreSQL Docker config
-├── migrations/                 # Database migrations
-├── tests/                      # Test suite (143 tests)
-├── .env.dev                    # Development environment
-├── .env.test                   # Test environment
-├── .env.prod                   # Production environment
-├── docker-compose.yml          # Core services
-├── docker-compose.brokers.yml  # Optional RabbitMQ + Kafka
-├── Makefile                    # Development commands
-└── requirements.txt            # Python dependencies
+│   │   ├── auth/                  # JWT authentication
+│   │   ├── users/                 # User management
+│   │   ├── tenants/               # Multi-tenancy
+│   │   ├── items/                 # Example CRUD module
+│   │   ├── oauth/                 # Social login (Google, GitHub, Microsoft)
+│   │   ├── mfa/                   # Two-factor authentication
+│   │   ├── sessions/              # Session management
+│   │   ├── password_policy/       # Password rules & breach detection
+│   │   ├── security/              # Brute force, activity detection, signing
+│   │   ├── api_keys/              # API key authentication
+│   │   ├── audit/                 # Audit logging
+│   │   ├── feature_flags/         # Feature toggles
+│   │   ├── webhooks/              # Outbound webhooks
+│   │   ├── files/                 # File upload/storage
+│   │   ├── search/                # Full-text search
+│   │   ├── notifications/         # In-app notifications
+│   │   ├── impersonation/         # Admin impersonation
+│   │   ├── batch/                 # Batch operations
+│   │   ├── ip_filter/             # IP allowlist/blocklist
+│   │   ├── privacy/               # GDPR compliance
+│   │   ├── task_logs/             # Task logging & workflows
+│   │   ├── health/                # Health checks
+│   │   └── metrics/               # Prometheus metrics
+│   ├── observability/             # Tracing, metrics, profiling
+│   ├── messaging/                 # Message broker abstraction
+│   ├── middleware/                # Security headers, etc.
+│   ├── tasks/                     # Celery tasks
+│   └── main.py                    # Application entry point
+├── compose/                       # Docker configurations
+├── migrations/                    # Database migrations
+├── tests/                         # Test suite
+└── docker-compose.yml             # Core services
 ```
 
 ## Quick Start
@@ -100,506 +134,521 @@ A production-ready FastAPI backend service boilerplate with authentication, user
 
 - Docker and Docker Compose
 - Python 3.10+ (for local development)
-- Git
 
 ### Using Docker (Recommended)
 
-1. **Clone the repository:**
-   ```bash
-   git clone https://github.com/yourusername/backend-service-boilerplate.git
-   cd backend-service-boilerplate
-   ```
+```bash
+# Clone and start
+git clone https://github.com/yourusername/backend-service-boilerplate.git
+cd backend-service-boilerplate
+make docker-up
 
-2. **Start the services:**
-   ```bash
-   make docker-up
-   ```
+# Initialize database (first time)
+make docker-init-db
 
-   This starts: API, PostgreSQL, Redis, Celery Worker, Celery Beat
+# Access the API
+# API: http://localhost:8000
+# Swagger UI: http://localhost:8000/docs
+```
 
-3. **Initialize the database (first time only):**
-   ```bash
-   make docker-init-db
-   ```
+### With Message Brokers
 
-4. **Access the API:**
-   - API: http://localhost:8000
-   - Swagger UI: http://localhost:8000/docs
-   - ReDoc: http://localhost:8000/redoc
+```bash
+# Start with RabbitMQ + Kafka
+make docker-up-brokers
 
-### With Message Brokers (Optional)
-
-To enable RabbitMQ and/or Kafka:
-
-1. **Start with brokers:**
-   ```bash
-   make docker-up-brokers
-   ```
-
-2. **Enable in `.env.dev`:**
-   ```bash
-   RABBITMQ_ENABLED=True
-   KAFKA_ENABLED=True
-   ```
-
-3. **Access broker UIs:**
-   - RabbitMQ Management: http://localhost:15672 (guest/guest)
-   - Kafka UI: http://localhost:8080
+# Enable in .env.dev
+RABBITMQ_ENABLED=True
+KAFKA_ENABLED=True
+```
 
 ## API Endpoints
 
-### Authentication (`/api/v1/auth`)
+### Authentication & Identity
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/register` | Register a new user |
-| POST | `/login` | Authenticate and get tokens |
-| POST | `/refresh` | Refresh access token |
+| Prefix | Module | Description |
+|--------|--------|-------------|
+| `/api/v1/auth` | Auth | JWT login, register, refresh tokens |
+| `/api/v1/oauth` | OAuth | Social login (Google, GitHub, Microsoft) |
+| `/api/v1/mfa` | MFA | TOTP setup, verification, backup codes |
+| `/api/v1/sessions` | Sessions | Active sessions, device management |
+| `/api/v1/password` | Password | Password policies, change password |
+| `/api/v1/users` | Users | User CRUD, profile management |
 
-### Users (`/api/v1/users`)
+### Security
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/me` | Get current user profile |
-| GET | `/` | List all users (paginated) |
-| PUT | `/{user_id}` | Update user |
-| DELETE | `/{user_id}` | Deactivate user |
+| Prefix | Module | Description |
+|--------|--------|-------------|
+| `/api/v1/security` | Security | Login history, alerts, lockout status |
+| `/api/v1/api-keys` | API Keys | Create, list, revoke API keys |
+| `/api/v1/ip-rules` | IP Filter | Manage IP allowlist/blocklist |
+| `/api/v1/impersonate` | Impersonation | Admin user impersonation |
 
-### Items (`/api/v1/items`)
+### Data & Content
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/` | Create a new item |
-| GET | `/` | List items (paginated) |
-| GET | `/{item_id}` | Get item by ID |
-| PUT | `/{item_id}` | Update item |
-| DELETE | `/{item_id}` | Delete item |
+| Prefix | Module | Description |
+|--------|--------|-------------|
+| `/api/v1/items` | Items | Example CRUD with tenant isolation |
+| `/api/v1/files` | Files | Upload, download, manage files |
+| `/api/v1/search` | Search | Full-text search across entities |
+| `/api/v1/batch` | Batch | Bulk create/update/delete |
 
-### Tasks (`/api/v1/tasks`)
+### Compliance & Privacy
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/` | List task logs (paginated, filterable) |
-| GET | `/stats` | Get task execution statistics |
-| GET | `/available` | List tasks available for triggering |
-| GET | `/{task_id}` | Get task log details |
-| GET | `/{task_id}/progress` | Get task progress |
-| POST | `/trigger/{task_name}` | Trigger a task manually |
-| POST | `/{task_id}/revoke` | Cancel a task |
-| POST | `/revoke-all` | Bulk cancel pending tasks |
+| Prefix | Module | Description |
+|--------|--------|-------------|
+| `/api/v1/privacy/consents` | Consent | Manage user consent preferences |
+| `/api/v1/privacy/export` | Export | Request data export (GDPR) |
+| `/api/v1/privacy/deletion` | Deletion | Request data deletion (GDPR) |
+| `/api/v1/privacy/retention` | Retention | Data retention policies (Admin) |
+| `/api/v1/audit` | Audit | View audit logs |
 
-### Health (`/api/v1/health`)
+### Platform
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/` | Basic health check |
-| GET | `/detailed` | Full service health (DB, Redis, brokers, workers) |
-| GET | `/ready` | Kubernetes readiness probe |
-| GET | `/live` | Kubernetes liveness probe |
+| Prefix | Module | Description |
+|--------|--------|-------------|
+| `/api/v1/feature-flags` | Flags | Feature flag management |
+| `/api/v1/webhooks` | Webhooks | Webhook subscriptions |
+| `/api/v1/notifications` | Notifications | In-app notifications |
 
-### Dead Letter Queue (`/api/v1/dlq`)
+### Operations
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/` | List DLQ entries (paginated) |
-| GET | `/stats` | Get DLQ statistics |
-| GET | `/{entry_id}` | Get DLQ entry details |
-| POST | `/{entry_id}/retry` | Retry a failed task |
-| POST | `/{entry_id}/discard` | Discard a failed task |
-| DELETE | `/{entry_id}` | Permanently delete entry |
-| POST | `/bulk/retry` | Bulk retry failed tasks |
-| POST | `/bulk/discard` | Bulk discard failed tasks |
+| Prefix | Module | Description |
+|--------|--------|-------------|
+| `/api/v1/tasks` | Tasks | Task logs, trigger, revoke |
+| `/api/v1/workflows` | Workflows | Multi-step task workflows |
+| `/api/v1/dlq` | DLQ | Dead letter queue management |
+| `/api/v1/health` | Health | Basic health checks |
+| `/api/v1/observability` | Observability | Deep health, metrics, profiling |
 
-### Metrics (`/api/v1/metrics`)
+## Authentication
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/` | Prometheus metrics endpoint |
+### JWT Authentication
 
-### WebSocket (`/api/v1/tasks`)
+```bash
+# Register
+curl -X POST http://localhost:8000/api/v1/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"email": "user@example.com", "password": "SecurePass123!", "username": "user"}'
 
-| Protocol | Endpoint | Description |
-|----------|----------|-------------|
-| WS | `/ws/tasks` | Real-time task updates |
-| GET | `/ws/stats` | WebSocket connection stats |
+# Login
+curl -X POST http://localhost:8000/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email": "user@example.com", "password": "SecurePass123!"}'
+```
+
+### OAuth2 Social Login
+
+```bash
+# Get authorization URL
+curl http://localhost:8000/api/v1/oauth/authorize/google
+
+# User is redirected to Google, then back to callback URL
+# Callback exchanges code for tokens and creates/links account
+```
+
+Supported providers:
+- Google (`/oauth/authorize/google`)
+- GitHub (`/oauth/authorize/github`)
+- Microsoft (`/oauth/authorize/microsoft`)
+
+### Two-Factor Authentication
+
+```bash
+# Setup MFA (returns QR code)
+curl -X POST http://localhost:8000/api/v1/mfa/setup \
+  -H "Authorization: Bearer <token>"
+
+# Verify and enable
+curl -X POST http://localhost:8000/api/v1/mfa/verify \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{"code": "123456"}'
+
+# Login with MFA
+# Step 1: Normal login returns mfa_token
+# Step 2: Verify MFA
+curl -X POST http://localhost:8000/api/v1/mfa/verify-login \
+  -H "Content-Type: application/json" \
+  -d '{"mfa_token": "<token>", "code": "123456"}'
+```
+
+### API Key Authentication
+
+```bash
+# Create API key
+curl -X POST http://localhost:8000/api/v1/api-keys \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "My API Key", "scopes": ["read", "write"]}'
+
+# Use API key
+curl http://localhost:8000/api/v1/items \
+  -H "X-API-Key: <api_key>"
+```
+
+## Security Features
+
+### Brute Force Protection
+
+Automatic lockout after failed login attempts:
+- 5 failures → 5 minute lockout
+- 10 failures → 15 minute lockout
+- 15 failures → 1 hour lockout
+- 20 failures → 24 hour lockout
+
+```bash
+# Check lockout status
+curl http://localhost:8000/api/v1/security/lockout-status \
+  -H "Authorization: Bearer <token>"
+
+# Admin: Unlock account
+curl -X POST http://localhost:8000/api/v1/security/admin/unlock/user@example.com \
+  -H "Authorization: Bearer <admin_token>"
+```
+
+### Suspicious Activity Detection
+
+Automatically detects:
+- New device fingerprints
+- New geographic locations
+- Impossible travel (login from different locations too quickly)
+- Unusual login times
+- Rapid repeated logins
+
+```bash
+# View login history
+curl http://localhost:8000/api/v1/security/login-history \
+  -H "Authorization: Bearer <token>"
+
+# View security alerts
+curl http://localhost:8000/api/v1/security/alerts \
+  -H "Authorization: Bearer <token>"
+```
+
+### IP Filtering
+
+```bash
+# Add IP to allowlist
+curl -X POST http://localhost:8000/api/v1/ip-rules \
+  -H "Authorization: Bearer <admin_token>" \
+  -H "Content-Type: application/json" \
+  -d '{"ip_address": "192.168.1.0/24", "rule_type": "allow", "description": "Office network"}'
+```
+
+### Request Signing
+
+For high-security endpoints, enable HMAC request signing:
+
+```python
+from app.features.security.request_signing import RequestSigner
+
+signer = RequestSigner()
+headers = signer.sign_request(
+    secret_key="your-secret",
+    method="POST",
+    path="/api/v1/secure-endpoint",
+    body=b'{"data": "value"}',
+)
+# Headers include: X-Signature, X-Timestamp, X-Nonce
+```
+
+## GDPR Compliance
+
+### Consent Management
+
+```bash
+# Get all consents
+curl http://localhost:8000/api/v1/privacy/consents \
+  -H "Authorization: Bearer <token>"
+
+# Update consent
+curl -X POST http://localhost:8000/api/v1/privacy/consents \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{"consent_type": "marketing_email", "granted": true}'
+```
+
+### Data Export (Right to Access)
+
+```bash
+# Request export
+curl -X POST http://localhost:8000/api/v1/privacy/export \
+  -H "Authorization: Bearer <token>"
+
+# Check status and download
+curl http://localhost:8000/api/v1/privacy/export/1 \
+  -H "Authorization: Bearer <token>"
+```
+
+### Data Deletion (Right to be Forgotten)
+
+```bash
+# Request deletion
+curl -X POST http://localhost:8000/api/v1/privacy/deletion \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{"confirm": true, "reason": "No longer using service"}'
+```
+
+### Data Retention Policies
+
+```bash
+# Initialize default policies
+curl -X POST http://localhost:8000/api/v1/privacy/retention/policies/initialize \
+  -H "Authorization: Bearer <admin_token>"
+
+# Execute retention policies manually
+curl -X POST http://localhost:8000/api/v1/privacy/retention/execute \
+  -H "Authorization: Bearer <admin_token>"
+```
+
+Default retention periods:
+- Audit logs: 2 years
+- Login history: 1 year
+- Expired sessions: 30 days
+- Read notifications: 90 days
+- Consent audit logs: 7 years (legal requirement)
+
+## Observability
+
+### Distributed Tracing
+
+Enable OpenTelemetry tracing:
+
+```bash
+# .env
+OTEL_ENABLED=true
+OTEL_SERVICE_NAME=fastapi-backend
+OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4317
+```
+
+All requests automatically include trace context. View traces in Jaeger UI.
+
+### Prometheus Metrics
+
+```bash
+# Scrape metrics
+curl http://localhost:8000/api/v1/observability/prometheus
+```
+
+Available metrics:
+- `http_requests_total` - Request count by method, endpoint, status
+- `http_request_duration_seconds` - Request latency histogram
+- `db_queries_total` - Database query count
+- `db_query_duration_seconds` - Query latency histogram
+- `db_slow_queries_total` - Slow query count
+- `cache_hits_total` / `cache_misses_total` - Cache performance
+- `user_signups_total` / `user_logins_total` - Business metrics
+- `celery_tasks_total` - Task execution count
+- `errors_total` - Error count by type
+
+### Deep Health Checks
+
+```bash
+# Full health check
+curl http://localhost:8000/api/v1/observability/health
+
+# Kubernetes probes
+curl http://localhost:8000/api/v1/observability/health/live
+curl http://localhost:8000/api/v1/observability/health/ready
+```
+
+Checks: Database, Redis, RabbitMQ, Kafka, Disk, Memory, CPU
+
+### Performance Profiling
+
+```bash
+# View slow queries (Admin)
+curl http://localhost:8000/api/v1/observability/profiling/slow-queries \
+  -H "Authorization: Bearer <admin_token>"
+
+# View slow requests (Admin)
+curl http://localhost:8000/api/v1/observability/profiling/requests \
+  -H "Authorization: Bearer <admin_token>"
+
+# Memory snapshots (Admin)
+curl http://localhost:8000/api/v1/observability/profiling/memory \
+  -H "Authorization: Bearer <admin_token>"
+```
 
 ## Background Tasks
-
-### Celery Architecture
-
-```
-┌─────────────┐     ┌─────────────┐     ┌─────────────┐
-│   FastAPI   │────▶│    Redis    │◀────│   Celery    │
-│     API     │     │   (Broker)  │     │   Worker    │
-└─────────────┘     └─────────────┘     └─────────────┘
-                           │
-                    ┌──────┴──────┐
-                    │             │
-              ┌─────▼─────┐ ┌─────▼─────┐
-              │  Celery   │ │  Message  │
-              │   Beat    │ │  Brokers  │
-              │(Scheduler)│ │(RMQ/Kafka)│
-              └───────────┘ └───────────┘
-```
 
 ### Task Queues
 
 | Queue | Priority | Use Case |
 |-------|----------|----------|
-| `high_priority` | Highest | Critical tasks, payments |
+| `high_priority` | Highest | Critical tasks |
 | `celery` | Normal | Default queue |
 | `periodic` | Normal | Scheduled tasks |
-| `bulk` | Low | Large batch operations |
-| `dlq` | - | Dead letter queue for failed tasks |
+| `bulk` | Low | Batch operations |
+| `dlq` | - | Failed tasks |
 
-### Built-in Tasks
+### Scheduled Tasks
 
 | Task | Schedule | Description |
 |------|----------|-------------|
-| `cleanup_old_task_logs` | Hourly | Delete logs older than 30 days |
-| `generate_task_report` | Daily | Generate task execution report |
-| `sync_items_to_broker` | Manual | Sync items to message brokers |
-| `process_and_stream` | Manual | Process data and stream events |
+| `cleanup_old_task_logs` | Hourly | Delete old task logs |
+| `generate_task_report` | Daily | Task execution report |
+| `execute_retention_policies` | Daily 2AM | GDPR data retention |
+| `process_data_subject_requests` | Every 30min | Process GDPR requests |
 
-### Triggering Tasks
+### Workflows
 
-```bash
-# Trigger immediately
-curl -X POST http://localhost:8000/api/v1/tasks/trigger/sync_items_to_broker \
-  -H "Authorization: Bearer <token>" \
-  -H "Content-Type: application/json" \
-  -d '{"priority": "high"}'
-
-# Schedule for later (eta)
-curl -X POST http://localhost:8000/api/v1/tasks/trigger/cleanup_old_task_logs \
-  -H "Authorization: Bearer <token>" \
-  -H "Content-Type: application/json" \
-  -d '{"eta": "2024-12-01T00:00:00Z"}'
-
-# Delay execution (countdown)
-curl -X POST http://localhost:8000/api/v1/tasks/trigger/generate_task_report \
-  -H "Authorization: Bearer <token>" \
-  -H "Content-Type: application/json" \
-  -d '{"countdown": 3600}'
-```
-
-### Task Features
-
-- **Automatic Logging** - All tasks logged to database with status tracking
-- **Retry with Backoff** - Exponential backoff with jitter for transient failures
-- **Progress Tracking** - Report progress for long-running tasks
-- **Cancellation** - Revoke pending or running tasks
-- **Priority Queues** - Route tasks by priority
-- **Dead Letter Queue** - Failed tasks preserved for debugging
-
-## Message Brokers
-
-The application supports publishing events to RabbitMQ and/or Kafka simultaneously.
-
-### Publishing Events
-
-```python
-from app.messaging import message_broker, Message
-
-# Create a message
-message = Message(
-    topic="app.events.item.created",
-    payload={"item_id": 1, "name": "New Item"},
-    tenant_id=tenant.id,
-)
-
-# Publish to all enabled brokers
-await message_broker.publish(message)
-```
-
-### Event Topics
-
-| Topic | Description |
-|-------|-------------|
-| `app.events.item.created` | Item created |
-| `app.events.item.synced` | Item synced to broker |
-| `app.events.data.processed` | Data processing complete |
-| `app.events.task.report` | Daily task report |
-
-## WebSocket Task Updates
-
-Real-time task progress updates via WebSocket connection.
-
-### Connecting
-
-```javascript
-const ws = new WebSocket('ws://localhost:8000/api/v1/tasks/ws/tasks');
-
-ws.onopen = () => {
-  // Subscribe to a specific task
-  ws.send(JSON.stringify({
-    action: 'subscribe',
-    task_id: 'abc-123-def'
-  }));
-};
-
-ws.onmessage = (event) => {
-  const data = JSON.parse(event.data);
-  if (data.type === 'task_update') {
-    console.log('Progress:', data.data.progress.percent + '%');
-    console.log('Status:', data.data.status);
-  }
-};
-```
-
-### Message Types
-
-| Type | Description |
-|------|-------------|
-| `connected` | Connection established |
-| `subscribed` | Subscribed to task updates |
-| `unsubscribed` | Unsubscribed from task |
-| `task_update` | Task status/progress update |
-| `error` | Error message |
-
-## Dead Letter Queue
-
-Failed tasks are automatically added to the DLQ for inspection and retry.
-
-### Retrying a Failed Task
+Multi-step task orchestration:
 
 ```bash
-# View DLQ entries
-curl http://localhost:8000/api/v1/dlq/ \
-  -H "Authorization: Bearer <token>"
-
-# Retry a specific entry
-curl -X POST http://localhost:8000/api/v1/dlq/1/retry \
+# Create workflow
+curl -X POST http://localhost:8000/api/v1/workflows \
   -H "Authorization: Bearer <token>" \
   -H "Content-Type: application/json" \
-  -d '{"priority": "high"}'
-
-# Bulk retry
-curl -X POST http://localhost:8000/api/v1/dlq/bulk/retry \
-  -H "Authorization: Bearer <token>" \
-  -H "Content-Type: application/json" \
-  -d '{"entry_ids": [1, 2, 3]}'
-```
-
-## Prometheus Metrics
-
-Production-ready metrics for monitoring with Prometheus.
-
-### Accessing Metrics
-
-```bash
-curl http://localhost:8000/api/v1/metrics/
-```
-
-### Available Metrics
-
-| Metric | Type | Description |
-|--------|------|-------------|
-| `http_requests_total` | Counter | Total HTTP requests |
-| `http_request_duration_seconds` | Histogram | Request latency |
-| `celery_task_executions_total` | Counter | Task executions by status |
-| `celery_task_duration_seconds` | Histogram | Task duration |
-| `celery_task_retries_total` | Counter | Task retry count |
-| `celery_queue_depth` | Gauge | Tasks in each queue |
-| `celery_active_workers` | Gauge | Active worker count |
-| `dlq_entries_total` | Gauge | DLQ entries by status |
-| `messages_published_total` | Counter | Messages published |
-| `websocket_connections_active` | Gauge | Active WebSocket connections |
-
-### Prometheus Configuration
-
-```yaml
-# prometheus.yml
-scrape_configs:
-  - job_name: 'fastapi'
-    static_configs:
-      - targets: ['localhost:8000']
-    metrics_path: '/api/v1/metrics/'
+  -d '{
+    "name": "Data Pipeline",
+    "steps": [
+      {"task_name": "extract_data", "params": {}},
+      {"task_name": "transform_data", "depends_on": ["extract_data"]},
+      {"task_name": "load_data", "depends_on": ["transform_data"]}
+    ]
+  }'
 ```
 
 ## Configuration
 
 ### Environment Variables
 
+#### Core
 | Variable | Description | Default |
 |----------|-------------|---------|
 | `APP_NAME` | Application name | FastAPI Backend Service |
-| `ENVIRONMENT` | Environment (dev/test/prod) | dev |
-| `DEBUG` | Enable debug mode | True |
-| `DATABASE_URL` | PostgreSQL connection URL | - |
-| `SECRET_KEY` | JWT signing key | **Change this!** |
-| `CELERY_BROKER_URL` | Redis URL for Celery | redis://redis:6379/0 |
-| `CELERY_TASK_ALWAYS_EAGER` | Run tasks synchronously | False |
-| `RABBITMQ_ENABLED` | Enable RabbitMQ publishing | False |
-| `KAFKA_ENABLED` | Enable Kafka publishing | False |
-| `RABBITMQ_URL` | RabbitMQ connection URL | amqp://guest:guest@rabbitmq:5672/ |
-| `KAFKA_BOOTSTRAP_SERVERS` | Kafka bootstrap servers | kafka:9092 |
+| `ENVIRONMENT` | dev/test/prod | dev |
+| `SECRET_KEY` | JWT signing key | **Must change!** |
+| `DATABASE_URL` | PostgreSQL URL | - |
 
-## Development
+#### Authentication
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | JWT access token TTL | 30 |
+| `REFRESH_TOKEN_EXPIRE_MINUTES` | JWT refresh token TTL | 10080 |
+| `GOOGLE_CLIENT_ID` | Google OAuth client ID | - |
+| `GITHUB_CLIENT_ID` | GitHub OAuth client ID | - |
+| `MICROSOFT_CLIENT_ID` | Microsoft OAuth client ID | - |
 
-### Available Make Commands
+#### Message Brokers
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `CELERY_BROKER_URL` | Redis URL | redis://redis:6379/0 |
+| `RABBITMQ_ENABLED` | Enable RabbitMQ | False |
+| `KAFKA_ENABLED` | Enable Kafka | False |
+| `RABBITMQ_URL` | RabbitMQ URL | amqp://guest:guest@rabbitmq:5672/ |
+| `KAFKA_BOOTSTRAP_SERVERS` | Kafka servers | kafka:9092 |
 
-```bash
-# Setup
-make install          # Install dependencies
-make dev-install      # Install with dev dependencies
+#### Observability
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `OTEL_ENABLED` | Enable tracing | False |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | OTLP endpoint | http://localhost:4317 |
+| `PROFILING_ENABLED` | Enable profiling | True |
+| `SLOW_QUERY_THRESHOLD_MS` | Slow query threshold | 100 |
 
-# Development
-make run-dev          # Run development server
-make test             # Run tests (100 tests)
-make format           # Format code (black + isort)
-make lint             # Lint code (flake8)
-
-# Celery
-make celery-worker    # Start Celery worker locally
-make celery-beat      # Start Celery Beat locally
-make celery-flower    # Start Flower monitoring
-
-# Database
-make init-db          # Initialize database
-make migrate          # Create migration
-make upgrade-db       # Apply migrations
-
-# Docker
-make docker-up        # Start all services
-make docker-down      # Stop all services
-make docker-up-brokers   # Start with RabbitMQ + Kafka
-make docker-down-brokers # Stop all including brokers
-make docker-celery-logs  # View Celery logs
-make docker-clean     # Remove everything
-```
-
-### Running Tests
-
-```bash
-# Run all tests (143 tests)
-make test
-
-# Run specific test file
-docker-compose exec api python -m pytest tests/test_tasks.py -v
-
-# Run with coverage
-docker-compose exec api python -m pytest --cov=app tests/
-```
-
-### Adding a New Task
-
-1. **Create the task in `app/tasks/`:**
-
-```python
-from app.core.celery_app import celery_app
-from app.tasks.base import logged_task, update_task_progress
-
-@logged_task(
-    celery_app,
-    name="app.tasks.my_module.my_task",
-    max_retries=5,
-    autoretry_for=(ConnectionError, TimeoutError),
-)
-async def my_task(self, tenant_id: int, items: list, **kwargs):
-    total = len(items)
-    for i, item in enumerate(items):
-        # Process item
-        process(item)
-
-        # Report progress
-        await update_task_progress(
-            self.request.id,
-            current=i + 1,
-            total=total,
-            message=f"Processing {item}"
-        )
-
-    return {"processed": total}
-```
-
-2. **Add to triggerable tasks in `app/features/task_logs/v1/routes.py`:**
-
-```python
-TRIGGERABLE_TASKS = {
-    # ... existing tasks
-    "my_task": "app.tasks.my_module.my_task",
-}
-```
-
-## Architecture
-
-### Design Patterns
-
-- **Strategy Pattern** - Message broker implementations
-- **Factory Pattern** - Publisher creation, settings factory
-- **Composite Pattern** - Multi-broker publishing
-- **Repository Pattern** - Data access abstraction
-- **Decorator Pattern** - Task logging wrapper
-- **Singleton Pattern** - Message broker manager
-
-### Layered Architecture
-
-```
-┌─────────────────────────────────────┐
-│           Routes Layer              │  ← HTTP endpoints
-├─────────────────────────────────────┤
-│          Service Layer              │  ← Business logic
-├─────────────────────────────────────┤
-│         Repository Layer            │  ← Data access
-├─────────────────────────────────────┤
-│           Model Layer               │  ← ORM models
-└─────────────────────────────────────┘
-         │
-         ▼
-┌─────────────────────────────────────┐
-│         Background Tasks            │  ← Celery workers
-├─────────────────────────────────────┤
-│        Message Brokers              │  ← RabbitMQ / Kafka
-└─────────────────────────────────────┘
-```
+#### Storage
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `STORAGE_BACKEND` | local/s3/gcs | local |
+| `S3_BUCKET` | S3 bucket name | - |
+| `AWS_ACCESS_KEY_ID` | AWS access key | - |
 
 ## Docker Services
 
-### Core Services (`docker-compose.yml`)
+### Core Services
 
 | Service | Port | Description |
 |---------|------|-------------|
 | api | 8000 | FastAPI application |
 | db | 5432 | PostgreSQL database |
-| redis | 6379 | Celery broker & cache |
+| redis | 6379 | Cache & Celery broker |
 | celery-worker | - | Task processor |
 | celery-beat | - | Task scheduler |
 
-### Optional Brokers (`docker-compose.brokers.yml`)
+### Optional Services
 
 | Service | Port | Description |
 |---------|------|-------------|
-| rabbitmq | 5672, 15672 | AMQP broker + Management UI |
-| zookeeper | 2181 | Kafka coordination |
+| rabbitmq | 5672, 15672 | AMQP broker |
 | kafka | 9092 | Streaming platform |
-| kafka-ui | 8080 | Kafka web interface |
+| jaeger | 16686 | Tracing UI |
+| meilisearch | 7700 | Search engine |
 
-## Troubleshooting
+## Development
 
-### Common Issues
+### Make Commands
 
-**Celery worker not processing tasks:**
-- Check Redis connection: `docker-compose logs redis`
-- Check worker logs: `make docker-celery-logs`
-- Verify queues: `docker-compose exec celery-worker celery -A app.core.celery_app inspect active_queues`
+```bash
+# Development
+make run-dev              # Run development server
+make test                 # Run tests
+make format               # Format code
+make lint                 # Lint code
 
-**Message broker connection failed:**
-- Ensure broker is enabled in `.env`
-- Check broker is running: `docker-compose ps`
-- Verify connection URL in settings
+# Database
+make init-db              # Initialize database
+make migrate              # Create migration
+make upgrade-db           # Apply migrations
 
-**Database migration errors:**
-- Ensure database is accessible
-- Run: `docker-compose exec api aerich upgrade`
+# Docker
+make docker-up            # Start services
+make docker-down          # Stop services
+make docker-up-brokers    # Start with brokers
+make docker-logs          # View logs
+```
 
-## Contributing
+### Adding a New Feature Module
 
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
+1. Create the module structure:
+```
+app/features/my_feature/
+├── __init__.py
+├── model.py           # Tortoise models
+├── service.py         # Business logic
+├── schemas.py         # Pydantic schemas
+└── v1/
+    ├── __init__.py
+    └── routes.py      # API endpoints
+```
+
+2. Register the model in `app/core/db.py`
+3. Register the router in `app/api/v1/__init__.py`
+4. Create migration: `make migrate`
+
+## Architecture
+
+### Design Patterns
+
+- **Strategy Pattern** - Message broker implementations, storage backends
+- **Factory Pattern** - Publisher creation, settings factory
+- **Repository Pattern** - Data access abstraction
+- **Decorator Pattern** - Task logging, tracing, caching
+- **Circuit Breaker** - External service resilience
+- **Composite Pattern** - Multi-broker publishing
+
+### Security Layers
+
+```
+┌─────────────────────────────────────────────┐
+│              Rate Limiting                   │
+├─────────────────────────────────────────────┤
+│            Security Headers                  │
+├─────────────────────────────────────────────┤
+│             IP Filtering                     │
+├─────────────────────────────────────────────┤
+│      JWT / API Key Authentication            │
+├─────────────────────────────────────────────┤
+│         Brute Force Protection               │
+├─────────────────────────────────────────────┤
+│       Suspicious Activity Detection          │
+├─────────────────────────────────────────────┤
+│          Request Signing (optional)          │
+└─────────────────────────────────────────────┘
+```
 
 ## License
 

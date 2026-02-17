@@ -31,6 +31,9 @@ from app.features.ip_filter.v1.routes import router as ip_filter_router
 from app.features.batch.v1.routes import router as batch_router
 from app.features.notifications.v1.routes import router as notifications_router
 from app.features.impersonation.v1.routes import router as impersonation_router
+from app.features.security.v1.routes import router as security_router
+from app.features.privacy.v1.routes import router as privacy_router
+from app.observability.v1.routes import router as observability_router
 
 api_v1_router = APIRouter()
 
@@ -58,3 +61,6 @@ api_v1_router.include_router(ip_filter_router, prefix="/ip-rules", tags=["IP Fil
 api_v1_router.include_router(batch_router, prefix="/batch", tags=["Batch Operations"])
 api_v1_router.include_router(notifications_router, prefix="/notifications", tags=["Notifications"])
 api_v1_router.include_router(impersonation_router, prefix="/impersonate", tags=["Impersonation"])
+api_v1_router.include_router(security_router, prefix="/security", tags=["Security"])
+api_v1_router.include_router(privacy_router, prefix="/privacy", tags=["Privacy"])
+api_v1_router.include_router(observability_router, prefix="/observability", tags=["Observability"])

@@ -35,6 +35,22 @@ async def init_db():
             "app.features.tenants.model",
             "app.features.items.model",
             "app.features.task_logs.model",
+            "app.features.task_logs.dlq_model",
+            "app.features.audit.model",
+            "app.features.api_keys.model",
+            "app.features.feature_flags.model",
+            "app.features.webhooks.model",
+            "app.features.files.model",
+            "app.features.email.model",
+            "app.features.oauth.model",
+            "app.features.mfa.model",
+            "app.features.sessions.model",
+            "app.features.password_policy.model",
+            "app.features.ip_filter.model",
+            "app.features.notifications.model",
+            "app.features.impersonation.model",
+            "app.features.security.activity_detection",
+            "app.features.privacy.model",
         ]},
     )
     await Tortoise.generate_schemas()
@@ -109,3 +125,51 @@ async def tenant_authenticated_client(client: AsyncClient) -> AsyncGenerator[tup
     client.headers["Authorization"] = f"Bearer {tokens['access_token']}"
 
     yield client, tokens
+
+
+@pytest_asyncio.fixture(scope="function")
+async def admin_client(client: AsyncClient, init_db) -> AsyncGenerator[tuple[AsyncClient, dict, "User"], None]:
+    """Create an authenticated test client with an admin user."""
+    from app.features.users.model import User
+    from app.features.tenants.model import Tenant
+    from app.core.security import hash_password, create_access_token, create_refresh_token
+
+    # Create a tenant
+    tenant = await Tenant.create(name="Admin Tenant")
+
+    # Create an admin user
+    user = await User.create(
+        email="admin@example.com",
+        hashed_password=hash_password("AdminP@ss123"),
+        is_active=True,
+        is_superuser=True,
+        tenant=tenant,
+    )
+
+    tokens = {
+        "access_token": create_access_token({"sub": str(user.id)}),
+        "refresh_token": create_refresh_token({"sub": str(user.id)}),
+    }
+
+    client.headers["Authorization"] = f"Bearer {tokens['access_token']}"
+
+    yield client, tokens, user
+
+
+@pytest_asyncio.fixture(scope="function")
+async def regular_user(init_db) -> AsyncGenerator["User", None]:
+    """Create a regular user for testing."""
+    from app.features.users.model import User
+    from app.features.tenants.model import Tenant
+    from app.core.security import hash_password
+
+    tenant = await Tenant.create(name="Test Tenant")
+    user = await User.create(
+        email="regular@example.com",
+        hashed_password=hash_password("TestP@ss123"),
+        is_active=True,
+        is_superuser=False,
+        tenant=tenant,
+    )
+
+    yield user

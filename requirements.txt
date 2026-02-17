@@ -51,3 +51,7 @@ qrcode[pil]==7.4.2
 user-agents==2.2.0
 # Encryption
 cryptography==41.0.7
+# System Monitoring
+psutil==5.9.7
+# OpenTelemetry Logging
+opentelemetry-instrumentation-logging==0.43b0

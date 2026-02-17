@@ -19,6 +19,10 @@ from app.middleware.correlation import add_correlation_id_middleware
 from app.middleware.error_handlers import register_exception_handlers
 from app.middleware.rate_limiting import add_rate_limit_middleware
 from app.middleware.metrics import add_metrics_middleware
+from app.middleware.security_headers import SecurityHeadersMiddleware, SecurityHeadersConfig
+from app.observability.middleware import ObservabilityMiddleware
+from app.observability.tracing import init_tracing
+from app.observability.metrics import set_app_info
 from app.utils.response import create_success_response
 
 # Load settings
@@ -115,7 +119,19 @@ def create_application() -> FastAPI:
         lifespan=lifespan,
     )
 
-    # Middlewares
+    # Initialize distributed tracing (OpenTelemetry)
+    if getattr(settings, 'otel_enabled', False):
+        init_tracing(application)
+        logger.info("OpenTelemetry tracing initialized")
+
+    # Set application info for metrics
+    set_app_info(
+        version=settings.app_version,
+        environment=settings.environment,
+    )
+
+    # Middlewares (order matters - first added = last executed)
+    # 1. CORS - Allow cross-origin requests
     application.add_middleware(
         CORSMiddleware,
         allow_origins=settings.allowed_hosts,
@@ -123,9 +139,30 @@ def create_application() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    # 2. Security Headers - Add security-related HTTP headers
+    security_config = SecurityHeadersConfig.api_profile()
+    if settings.environment == "prod":
+        security_config = SecurityHeadersConfig.strict_profile()
+    application.add_middleware(SecurityHeadersMiddleware, config=security_config)
+
+    # 3. Observability - Request tracking, metrics, profiling
+    application.add_middleware(
+        ObservabilityMiddleware,
+        enable_metrics=True,
+        enable_profiling=getattr(settings, 'profiling_enabled', True),
+    )
+
+    # 4. Rate limiting
     add_rate_limit_middleware(application)
+
+    # 5. Correlation ID for request tracing
     add_correlation_id_middleware(application)
+
+    # 6. Prometheus metrics collection
     add_metrics_middleware(application)
+
+    # Register exception handlers
     register_exception_handlers(application)
 
     # Routers

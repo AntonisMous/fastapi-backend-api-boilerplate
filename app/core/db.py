@@ -38,6 +38,8 @@ def get_db_config():
                     "app.features.ip_filter.model",
                     "app.features.notifications.model",
                     "app.features.impersonation.model",
+                    "app.features.security.activity_detection",
+                    "app.features.privacy.model",
                     "aerich.models",  # Migrations models
                 ],
                 "default_connection": "default",

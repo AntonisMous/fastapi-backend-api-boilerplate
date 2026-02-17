@@ -135,6 +135,16 @@ celery_app.conf.beat_schedule = {
         "schedule": crontab(hour=0, minute=0),  # Daily at midnight
         "options": {"queue": "periodic"},
     },
+    "execute-retention-policies": {
+        "task": "app.tasks.periodic.execute_retention_policies",
+        "schedule": crontab(hour=2, minute=0),  # Daily at 2 AM
+        "options": {"queue": "periodic"},
+    },
+    "process-data-subject-requests": {
+        "task": "app.tasks.periodic.process_data_subject_requests",
+        "schedule": crontab(minute="*/30"),  # Every 30 minutes
+        "options": {"queue": "periodic"},
+    },
 }
 
 # Autodiscover tasks
